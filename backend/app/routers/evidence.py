@@ -75,3 +75,20 @@ def correlate_evidence(case_id: int, db: Session = Depends(get_db),
         raise HTTPException(status_code=403, detail="Not authorized for this case")
     results = evidence_service.run_correlation(db, case_id)
     return {"correlations_created": len(results)}
+
+
+@router.get("/{case_id}/correlations", response_model=List[schemas.CorrelationOut])
+def list_correlations(case_id: int, db: Session = Depends(get_db),
+                      current_user: models.User = Depends(get_current_user)):
+    """Return verified correlations (hash matches) recorded for a case."""
+    case = evidence_service.get_case(db, case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+    if current_user.role != "admin" and case.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized for this case")
+    return (
+        db.query(models.Correlation)
+        .filter(models.Correlation.case_id == case_id)
+        .order_by(models.Correlation.id)
+        .all()
+    )

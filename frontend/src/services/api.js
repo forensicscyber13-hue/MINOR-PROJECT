@@ -1,21 +1,14 @@
 import axios from 'axios'
 
-import axios from 'axios'
-
-// Use relative URLs in dev (same-origin via backend SPA fallback),
-// or VITE_API_BASE_URL in production when frontend and backend are on
-// different domains (e.g. Vercel frontend + Render/Railway backend).
 const baseURL = import.meta.env.VITE_API_BASE_URL || ''
 const api = axios.create({ baseURL })
 
-// Attach JWT token to every request
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 
-// 401 -> clear session and redirect to login
 api.interceptors.response.use(
   (res) => res,
   (err) => {
@@ -47,11 +40,10 @@ export const evidenceAPI = {
   upload: (caseId, file) => {
     const fd = new FormData()
     fd.append('file', file)
-    return api.post(`/evidence/${caseId}/upload`, fd, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
+    return api.post(`/evidence/${caseId}/upload`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
   },
   correlate: (caseId) => api.post(`/evidence/${caseId}/correlate`),
+  correlations: (caseId) => api.get(`/evidence/${caseId}/correlations`),
 }
 
 export const antiTraceAPI = {

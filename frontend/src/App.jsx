@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { Shield, LogOut, User, LayoutDashboard, File, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2 } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { AuthProvider } from './context/AuthContext'
@@ -21,29 +21,6 @@ const AuthLoader = () => (
     <p className="text-slate-400 text-sm">Loading EvidenceFusion AI…</p>
   </div>
 )
-
-class ErrorBoundary extends React.Component {
-  state = { hasError: false, error: null }
-  static getDerivedStateFromError(error) {
-    return { hasError: true, error }
-  }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="flex flex-col items-center justify-center min-h-screen bg-forensic-dark p-6 text-center">
-          <div className="bg-danger/10 border border-danger/50 rounded-lg p-6 max-w-md w-full">
-            <h2 className="text-danger text-lg font-bold mb-2">Render Error</h2>
-            <pre className="text-xs text-slate-300 mb-4 overflow-x-auto">{String(this.state.error?.stack || this.state.error)}</pre>
-            <button onClick={() => this.setState({ hasError: false, error: null })} className="btn-primary mt-4">
-              Retry
-            </button>
-          </div>
-        </div>
-      )
-    }
-    return this.props.children
-  }
-}
 
 const Public = ({ children }) => {
   const { user, loading } = useAuth()
@@ -71,11 +48,7 @@ const NavLink = ({ to, icon, label, active }) => {
   return (
     <button
       onClick={() => nav(to)}
-      className={`flex items-center gap-3 w-full px-4 py-3 rounded-lg text-sm font-medium transition ${
-        isActive
-          ? 'bg-cyan-500/20 text-cyan-400 border-r-2 border-cyan-500'
-          : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'
-      }`}
+      className={`flex items-center gap-3 w-full px-4 py-3 rounded-lg text-sm font-medium transition ${isActive ? 'bg-cyan-500/20 text-cyan-400 border-r-2 border-cyan-500' : 'text-slate-400 hover:bg-slate-700/50 hover:text-slate-200'}`}
     >
       <icon className="w-5 h-5" />
       <span>{label}</span>
@@ -144,43 +117,40 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <div className="min-h-screen bg-forensic-dark">
-          <ErrorBoundary>
-            <Routes>
-              <Route
-                path="/login"
-                element={
-                  <Public>
-                    <Login />
-                  </Public>
-                }
-              />
-              <Route
-                element={
-                  <Private>
-                    <TopBar />
-                    <div className="flex">
-                      <Sidebar />
-                      <main className="flex-1 ml-64 p-6">
-                        <Routes>
-                          <Route path="/dashboard" element={<Dashboard />} />
-                          <Route path="/cases" element={<Cases />} />
-                          <Route path="/evidence" element={<Evidence />} />
-                          <Route path="/anti-trace" element={<AntiTrace />} />
-                          <Route path="/threat-replay" element={<ThreatReplay />} />
-                          <Route path="/evidence-fusion" element={<EvidenceFusion />} />
-                          <Route path="/investigation" element={<Investigation />} />
-                          <Route path="/audit" element={<Audit />} />
-                          <Route index element={<Navigate to="/dashboard" replace />} />
-                        </Routes>
-                      </main>
-                    </div>
-                  </Private>
-                }
-              >
-                <Route path="/" element={<Navigate to="/dashboard" replace />} />
-              </Route>
-            </Routes>
-          </ErrorBoundary>
+          <Routes>
+            <Route
+              path="/login"
+              element={
+                <Public>
+                  <Login />
+                </Public>
+              }
+            />
+            <Route
+              element={
+                <Private>
+                  <TopBar />
+                  <div className="flex">
+                    <Sidebar />
+                    <main className="flex-1 ml-64 p-6">
+                      <Outlet />
+                    </main>
+                  </div>
+                </Private>
+              }
+            >
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/cases" element={<Cases />} />
+              <Route path="/evidence" element={<Evidence />} />
+              <Route path="/anti-trace" element={<AntiTrace />} />
+              <Route path="/threat-replay" element={<ThreatReplay />} />
+              <Route path="/evidence-fusion" element={<EvidenceFusion />} />
+              <Route path="/investigation" element={<Investigation />} />
+              <Route path="/audit" element={<Audit />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Route>
+          </Routes>
         </div>
       </BrowserRouter>
     </AuthProvider>

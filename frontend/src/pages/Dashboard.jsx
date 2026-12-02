@@ -24,12 +24,33 @@ export default function Dashboard() {
   useEffect(() => {
     const load = async () => {
       try {
-        const [casesRes, evRes] = await Promise.all([casesAPI.list(), evidenceAPI.list(1)])
+        const casesRes = await casesAPI.list()
+        const cases = casesRes.data || []
+
+        // Aggregate evidence, timeline events and integrity alerts per case
+        const perCase = await Promise.all(
+          cases.map(async (c) => {
+            const [ev, tl, verify] = await Promise.all([
+              evidenceAPI.list(c.id).catch(() => ({ data: [] })),
+              threatReplayAPI.timeline(c.id).catch(() => ({ data: { total_events: 0 } })),
+              antiTraceAPI.verifyCase(c.id).catch(() => ({ data: null })),
+            ])
+            const evidenceCount = Array.isArray(ev.data) ? ev.data.length : 0
+            const eventCount = tl.data?.total_events || 0
+            const v = verify.data
+            const rows = Array.isArray(v?.results) ? v.results : []
+            const alerts = rows.filter(
+              (r) => r.integrity_valid === false || r.anomaly_detected === true
+            ).length
+            return { evidenceCount, eventCount, alerts }
+          })
+        )
+
         setStats({
-          cases: casesRes.data?.length || 0,
-          evidence: evRes.data?.length || 0,
-          alerts: 0,
-          events: 0,
+          cases: cases.length,
+          evidence: perCase.reduce((s, x) => s + x.evidenceCount, 0),
+          alerts: perCase.reduce((s, x) => s + x.alerts, 0),
+          events: perCase.reduce((s, x) => s + x.eventCount, 0),
         })
       } catch (e) {
         // dashboard degrades gracefully if no case selected

@@ -47,6 +47,13 @@ API_PREFIXES = (
     "/docs", "/openapi.json", "/health", "/favicon.ico", "/assets",
 )
 
+# React Router paths (frontend routes). Some collide with API paths
+# (e.g. /cases vs /cases/), so they are matched against the Accept header.
+FRONTEND_ROUTES = {
+    "/", "/login", "/dashboard", "/cases", "/evidence", "/anti-trace",
+    "/threat-replay", "/evidence-fusion", "/investigation", "/audit",
+}
+
 if os.path.isdir(FRONTEND_DIST):
     ASSETS_DIR = os.path.join(FRONTEND_DIST, "assets")
     app.mount("/assets", StaticFiles(directory=ASSETS_DIR), name="assets")
@@ -54,7 +61,20 @@ if os.path.isdir(FRONTEND_DIST):
 
 @app.middleware("http")
 async def spa_fallback(request, call_next):
-    """Convert 404s on non-API paths into the React SPA (client-side routing)."""
+    """Serve the React SPA for browser navigations, including routes whose
+    paths collide with API endpoints (FastAPI would otherwise redirect
+    /cases -> /cases/ and return a JSON 401 instead of the app)."""
+    path = request.url.path
+    accept = request.headers.get("accept", "")
+    is_browser_nav = request.method == "GET" and "text/html" in accept
+
+    if (
+        is_browser_nav
+        and path.rstrip("/") in FRONTEND_ROUTES
+        and os.path.isfile(INDEX_HTML)
+    ):
+        return FileResponse(INDEX_HTML)
+
     response = await call_next(request)
     if (
         response.status_code == 404

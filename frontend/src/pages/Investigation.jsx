@@ -46,17 +46,32 @@ export default function Investigation() {
         <div className="p-4 space-y-3">
           <p className="text-xs text-slate-500 uppercase mb-1">The following are verified evidence attributes — NOT AI-generated:</p>
           <div className="space-y-2">
-            <div className="p-3 rounded-lg bg-slate-800/50 border border-slate-700/50">
-              <div className="text-xs font-medium text-cyan-300 mb-1">Evidence #1 — test_evidence.txt</div>
-              <div className="text-xs text-slate-300 font-mono">SHA-256: 72c6bc93fb30c…</div>
-              <div className="text-xs text-slate-300 font-mono mt-1">SHA-512: ec75451bb8e89…</div>
-            </div>
-            <div className="p-3 rounded-lg bg-slate-800/50 border border-slate-700/50">
-              <div className="text-xs font-medium text-cyan-300 mb-1">Integrity Check</div>
-              <div className="text-xs text-success">SHA-256: VALID</div>
-              <div className="text-xs text-success mt-1">SHA-512: VALID</div>
-              <div className="text-xs text-slate-400 mt-1">No metadata anomalies detected.</div>
-            </div>
+            {(summary?.references || []).map((ref) => (
+              <div key={ref.id} className="p-3 rounded-lg bg-slate-800/50 border border-slate-700/50">
+                <div className="text-xs font-medium text-cyan-300 mb-1">
+                  Evidence #{ref.id} — {ref.filename}
+                </div>
+                <div className="text-xs text-slate-300 font-mono break-all">SHA-256: {ref.sha256}</div>
+                {ref.sha512 && (
+                  <div className="text-xs text-slate-300 font-mono mt-1 break-all">SHA-512: {ref.sha512}</div>
+                )}
+              </div>
+            ))}
+            {!summary?.references?.length && (
+              <div className="p-3 rounded-lg bg-slate-800/50 border border-slate-700/50 text-xs text-slate-500">
+                No evidence ingested for this case yet.
+              </div>
+            )}
+            {(summary?.verified_findings || []).length > 0 && (
+              <div className="p-3 rounded-lg bg-slate-800/50 border border-slate-700/50">
+                <div className="text-xs font-medium text-cyan-300 mb-2">Verified Findings</div>
+                <ul className="space-y-1">
+                  {summary.verified_findings.map((f, i) => (
+                    <li key={i} className="text-xs text-slate-300 font-mono break-all">• {f}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
           <p className="text-xs text-slate-500 mt-4 font-semibold">Chain of custody maintained. Original evidence unmodified.</p>
         </div>
@@ -90,16 +105,23 @@ export default function Investigation() {
       <div className="card">
         <h3 className="text-sm font-semibold text-slate-300 mb-3">Evidence References</h3>
         <div className="space-y-2">
-          <div className="p-3 rounded-lg bg-slate-800/50 border border-slate-700/50 flex justify-between items-start">
-            <div>
-              <div className="text-xs font-medium text-slate-200 font-mono">Evidence #1</div>
-              <div className="text-xs text-slate-400">test_evidence.txt</div>
+          {(summary?.references || []).map((ref) => (
+            <div key={ref.id} className="p-3 rounded-lg bg-slate-800/50 border border-slate-700/50 flex justify-between items-start gap-4">
+              <div>
+                <div className="text-xs font-medium text-slate-200 font-mono">Evidence #{ref.id}</div>
+                <div className="text-xs text-slate-400">{ref.filename}</div>
+              </div>
+              <div className="text-right min-w-0">
+                <div className="text-xs font-mono text-cyan-400 break-all">{ref.sha256}</div>
+                <div className="text-xs text-slate-500">SHA-256</div>
+              </div>
             </div>
-            <div className="text-right">
-              <div className="text-xs font-mono text-cyan-400">72c6bc93…</div>
-              <div className="text-xs text-slate-500">SHA-256</div>
+          ))}
+          {!summary?.references?.length && (
+            <div className="p-3 rounded-lg bg-slate-800/50 border border-slate-700/50 text-xs text-slate-500">
+              No evidence references yet.
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

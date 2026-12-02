@@ -19,7 +19,6 @@ export default function Login() {
       const res = await authAPI.login({ username: form.username, password: form.password })
       const token = res.data.access_token
       localStorage.setItem('token', token)
-      // fetch profile to get role
       const me = await authAPI.me()
       login(token, me.data)
       navigate('/dashboard')
@@ -69,10 +68,7 @@ export default function Login() {
                 />
               </div>
             </div>
-            <button
-              className="btn-primary w-full"
-              disabled={loading}
-            >
+            <button className="btn-primary w-full" disabled={loading}>
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
