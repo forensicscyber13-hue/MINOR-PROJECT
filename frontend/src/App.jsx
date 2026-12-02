@@ -35,11 +35,16 @@ const Public = ({ children }) => {
 const Private = ({ children }) => {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
+  // Fallback: check localStorage for immediate auth state (fixes setUser race condition)
+  const storedUser = localStorage.getItem('user')
+  const storedToken = localStorage.getItem('token')
+  const isAuthenticated = Boolean(storedUser && storedToken)
+
   useEffect(() => {
-    if (!loading && !user) navigate('/login', { replace: true })
-  }, [user, loading, navigate])
+    if (!loading && !isAuthenticated) navigate('/login', { replace: true })
+  }, [loading, isAuthenticated, navigate])
   if (loading) return <AuthLoader />
-  if (!user) return null
+  if (!isAuthenticated) return null
   return children
 }
 
