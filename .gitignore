@@ -54,6 +54,9 @@ backend/storage/
 # Logs
 logs/*.out
 logs/*.err
+backend/*.log
+backend/*.out
+backend/*.err
 
 # Frontend
 frontend/node_modules/

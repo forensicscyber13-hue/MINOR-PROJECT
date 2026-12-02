@@ -17,11 +17,11 @@ export default function Login() {
     setLoading(true)
     try {
       const res = await authAPI.login({ username: form.username, password: form.password })
-      localStorage.setItem('token', res.data.access_token)
-      localStorage.setItem('user', JSON.stringify(res.data))
+      const token = res.data.access_token
+      localStorage.setItem('token', token)
       // fetch profile to get role
       const me = await authAPI.me()
-      login(res.data.access_token, me.data)
+      login(token, me.data)
       navigate('/dashboard')
     } catch (err) {
       setError(err.response?.data?.detail || 'Login failed')
