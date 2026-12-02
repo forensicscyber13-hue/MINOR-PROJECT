@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
-import { Shield, LogOut, User, LayoutDashboard, File, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye } from 'lucide-react'
+import { Shield, LogOut, User, LayoutDashboard, File, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2 } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { AuthProvider } from './context/AuthContext'
 
@@ -15,13 +15,20 @@ import EvidenceFusion from './pages/EvidenceFusion'
 import Investigation from './pages/Investigation'
 import Audit from './pages/Audit'
 
+const AuthLoader = () => (
+  <div className="flex flex-col items-center justify-center min-h-screen bg-forensic-dark">
+    <div className="w-10 h-10 border-4 border-slate-700 border-t-forensic-accent rounded-full animate-spin mb-4" />
+    <p className="text-slate-400 text-sm">Loading EvidenceFusion AI…</p>
+  </div>
+)
+
 const Public = ({ children }) => {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
   useEffect(() => {
     if (!loading && user) navigate('/dashboard', { replace: true })
   }, [user, loading, navigate])
-  if (loading) return null
+  if (loading) return <AuthLoader />
   return children
 }
 
@@ -31,7 +38,7 @@ const Private = ({ children }) => {
   useEffect(() => {
     if (!loading && !user) navigate('/login', { replace: true })
   }, [user, loading, navigate])
-  if (loading) return null
+  if (loading) return <AuthLoader />
   return children
 }
 
