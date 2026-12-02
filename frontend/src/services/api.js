@@ -1,7 +1,12 @@
 import axios from 'axios'
 
-// Use relative URLs so the frontend works from any host (localhost, LAN IP, or public domain)
-const api = axios.create({ baseURL: '' })
+import axios from 'axios'
+
+// Use relative URLs in dev (same-origin via backend SPA fallback),
+// or VITE_API_BASE_URL in production when frontend and backend are on
+// different domains (e.g. Vercel frontend + Render/Railway backend).
+const baseURL = import.meta.env.VITE_API_BASE_URL || ''
+const api = axios.create({ baseURL })
 
 // Attach JWT token to every request
 api.interceptors.request.use((config) => {
