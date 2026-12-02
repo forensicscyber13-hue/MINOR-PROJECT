@@ -1,8 +1,7 @@
 import axios from 'axios'
 
-const API_BASE = 'http://127.0.0.1:8000'
-
-const api = axios.create({ baseURL: API_BASE })
+// Use relative URLs so the frontend works from any host (localhost, LAN IP, or public domain)
+const api = axios.create({ baseURL: '' })
 
 // Attach JWT token to every request
 api.interceptors.request.use((config) => {
