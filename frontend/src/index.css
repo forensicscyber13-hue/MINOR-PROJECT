@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-forensic-dark text-slate-100;
+    font-family: 'Inter', sans-serif;
+  }
+  .mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-forensic-panel border border-slate-700 rounded-xl p-6 shadow-lg;
+  }
+  .btn-primary {
+    @apply bg-forensic-accent text-forensic-dark px-4 py-2 rounded-lg font-semibold hover:bg-cyan-400 transition;
+  }
+  .btn-danger {
+    @apply bg-danger text-white px-4 py-2 rounded-lg font-semibold hover:bg-red-600 transition;
+  }
+  .btn-outline {
+    @apply border border-slate-600 text-slate-300 px-4 py-2 rounded-lg font-semibold hover:bg-slate-700 transition;
+  }
+  .input {
+    @apply w-full bg-slate-800/50 border border-slate-600 rounded-lg px-3 py-2 text-slate-100 focus:border-forensic-accent focus:outline-none focus:ring-1 focus:ring-forensic-accent transition;
+  }
+  .label {
+    @apply block text-xs font-medium text-slate-400 mb-1 uppercase tracking-wider;
+  }
+  .table-header {
+    @apply text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3;
+  }
+  .table-cell {
+    @apply px-4 py-3 border-b border-slate-700/50 text-sm text-slate-200;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border;
+  }
+  .badge-valid { @apply badge bg-success/20 text-success border-success/40; }
+  .badge-invalid { @apply badge bg-danger/20 text-danger border-danger/40; }
+  .badge-warn { @apply badge bg-warn/20 text-warn border-warn/40; }
+  .badge-info { @apply badge bg-slate-600/50 text-slate-300 border-slate-500; }
+}

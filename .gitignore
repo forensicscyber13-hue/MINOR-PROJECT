@@ -1,0 +1,72 @@
+# EvidenceFusion AI - local runtime / secrets (never commit)
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+ENV/
+
+# Database (local dev)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+evidencefusion.db*
+!sql/schema.sql
+
+# Storage / uploads (runtime evidence storage - private - never commit evidence)
+storage/
+backend/storage/
+!storage/.gitkeep
+!backend/storage/.gitkeep
+
+# Logs
+logs/*.out
+logs/*.err
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
