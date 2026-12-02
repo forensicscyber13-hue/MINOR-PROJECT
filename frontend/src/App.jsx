@@ -39,6 +39,7 @@ const Private = ({ children }) => {
     if (!loading && !user) navigate('/login', { replace: true })
   }, [user, loading, navigate])
   if (loading) return <AuthLoader />
+  if (!user) return null
   return children
 }
 
