@@ -31,6 +31,22 @@ api.interceptors.response.use(
     return res
   },
   (err) => {
+    // Same guard for non-2xx responses: Netlify/other static hosts return an
+    // HTML error page for API paths when VITE_API_BASE_URL is unset.
+    const ct = String(err.response?.headers?.['content-type'] || '')
+    if (err.response && ct.includes('text/html')) {
+      return Promise.reject({
+        response: {
+          status: err.response.status,
+          data: {
+            detail:
+              'API base URL is not configured. Set VITE_API_BASE_URL to your ' +
+              'backend URL in the Netlify environment variables, then redeploy.',
+          },
+        },
+        __apiBaseError: true,
+      })
+    }
     if (err.response && err.response.status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
