@@ -96,28 +96,36 @@ MINOR_PROJECT/
 5. **AI separated from verified findings** — Gemini summaries are clearly labeled as AI-assisted, never admissible as verified forensic evidence.
 6. **No secrets in frontend** — GEMINI_API_KEY and R2 credentials live only in backend `.env`, never committed.
 
-## Deployment (Netlify)
+## Deployment (Netlify + Render)
 The frontend deploys to **Netlify** as a static site; the FastAPI backend runs on
-any Python host. Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+**Render** (or any Python host). Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ```bash
 # 1. Push to GitHub
 git push origin main
 
-# 2. Netlify -> Add new site -> Import an existing project -> select this repo
+# 2. BACKEND — Render dashboard -> New -> Blueprint -> this repo
+#    render.yaml provisions it (uvicorn + /health check).
+#    Environment -> set ALLOWED_ORIGINS=https://your-site.netlify.app
+#                  and GEMINI_API_KEY=<your key>
+#    Copy the service URL, e.g. https://evidencefusion-api.onrender.com
+
+# 3. FRONTEND — Netlify -> Add new site -> Import an existing project
 #    (netlify.toml auto-configures: base=frontend, publish=frontend/dist)
+#    Site settings -> Environment variables
+VITE_API_BASE_URL=https://evidencefusion-api.onrender.com
+#    NOTE: VITE_* vars are baked in at build time -> redeploy after changing.
 
-# 3. Site settings -> Environment variables
-VITE_API_BASE_URL=https://your-backend-host
-
-# 4. Backend host
-cd backend && pip install -r requirements.txt
-uvicorn app.main:app --host 0.0.0.0 --port $PORT
-#    Set: SECRET_KEY, ALLOWED_ORIGINS=https://your-site.netlify.app, GEMINI_API_KEY
+# 4. Re-deploy the Netlify site and open the URL.
 ```
 
 `netlify.toml` includes the SPA redirect (deep links such as `/dashboard`
 survive refresh) plus security headers and immutable asset caching.
+If `VITE_API_BASE_URL` is unset, the login form reports
+*"API base URL is not configured"* instead of failing silently.
+
+> Netlify cannot run FastAPI — it hosts the static React build only.
+> The Python backend must run on a Python-capable host.
 
 ## Documentation
 - `docs/ARCHITECTURE.md` — System architecture

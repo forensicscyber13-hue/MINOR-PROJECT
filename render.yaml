@@ -1,0 +1,40 @@
+# EvidenceFusion AI - Backend on Render (free tier)
+#
+# One-click: Render dashboard -> New -> Blueprint -> paste this repo URL.
+# Render reads this file and provisions the web service automatically.
+#
+# After it deploys, copy the service URL (e.g. https://evidencefusion-api.onrender.com)
+# into Netlify -> Site settings -> Environment variables -> VITE_API_BASE_URL
+# and re-deploy the Netlify site.
+#
+# Set these as Render "Environment" secrets (Dashboard -> your service -> Environment):
+#   SECRET_KEY         - long random string (required for JWT signing)
+#   GEMINI_API_KEY     - enables AI investigation summaries
+#   ALLOWED_ORIGINS    - https://your-site.netlify.app  (comma-separated)
+
+services:
+  - type: web
+    name: evidencefusion-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # PORT is provided by Render; SQLite lives on the ephemeral disk, which is
+    # fine for a demo. Move to DATABASE_URL + Postgres for anything persistent.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.10.16"
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        value: "sqlite:///./evidencefusion.db"
+      - key: STORAGE_BACKEND
+        value: "local"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

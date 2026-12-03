@@ -10,7 +10,26 @@ api.interceptors.request.use((config) => {
 })
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    // The API returns JSON. An HTML body means the request hit the static
+    // host (e.g. Netlify) instead of the backend -> VITE_API_BASE_URL is
+    // missing or wrong. Fail loudly instead of rendering a blank screen.
+    const ct = String(res.headers?.['content-type'] || '')
+    if (ct.includes('text/html')) {
+      return Promise.reject({
+        response: {
+          status: 0,
+          data: {
+            detail:
+              'API base URL is not configured. Set VITE_API_BASE_URL to your ' +
+              'backend URL in the Netlify environment variables, then redeploy.',
+          },
+        },
+        __apiBaseError: true,
+      })
+    }
+    return res
+  },
   (err) => {
     if (err.response && err.response.status === 401) {
       localStorage.removeItem('token')

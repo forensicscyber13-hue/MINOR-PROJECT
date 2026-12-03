@@ -22,28 +22,40 @@ own machine). The frontend talks to it through `VITE_API_BASE_URL`.
 5. Deploy. `netlify.toml` already provides the SPA redirect so deep links like
    `/dashboard` work on refresh.
 
-### B. Deploy the backend (any Python host)
+### B. Deploy the backend on Render (free)
+`render.yaml` at the repo root provisions it automatically:
+1. Render dashboard → **New** → **Blueprint** → connect this GitHub repo.
+2. Render reads `render.yaml` and creates the `evidencefusion-api` service
+   (`pip install -r requirements.txt` + `uvicorn app.main:app`).
+3. **Environment** → add secrets:
+   ```
+   ALLOWED_ORIGINS = https://your-site.netlify.app
+   GEMINI_API_KEY  = <your key>
+   ```
+   (`SECRET_KEY` is auto-generated; `DATABASE_URL`/`STORAGE_BACKEND` have defaults.)
+4. Copy the service URL, e.g. `https://evidencefusion-api.onrender.com`.
+
+Any other Python host works too (Railway, Fly.io, a VPS, your own machine):
 ```bash
 cd backend
 pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port $PORT
 ```
-Set these environment variables on the host (never in the frontend, never in git):
-- `SECRET_KEY` (long random string)
-- `ALLOWED_ORIGINS=https://your-site.netlify.app` (comma-separated)
-- `DATABASE_URL` (Postgres URL in production; SQLite for a demo)
-- `GEMINI_API_KEY` (enables AI investigation summaries)
-- `STORAGE_BACKEND=local` + `R2_*` if using Cloudflare R2
 
 ### C. Verify
 - `GET https://your-backend-host/health` → `{"status":"healthy"}`
 - Open the Netlify URL → log in → Dashboard renders with real data.
 - Browser devtools → Network: API calls must hit `VITE_API_BASE_URL`, not the
   Netlify domain.
+- If `VITE_API_BASE_URL` is missing/wrong the login form shows:
+  *"API base URL is not configured..."* instead of failing silently.
 
 > **Demo note:** `SQLite` + `STORAGE_BACKEND=local` is fine for a client demo.
-> Ephemeral hosts reset their filesystem on redeploy — move to Postgres + R2
-> before storing real evidence.
+> Render's free tier has an **ephemeral disk** — data resets on redeploy/restart.
+> Move to Postgres + Cloudflare R2 before storing real evidence.
+
+> **Netlify cannot run FastAPI.** Netlify hosts the static React build only;
+> the Python backend must run on a Python-capable host (step B).
 
 ---
 
