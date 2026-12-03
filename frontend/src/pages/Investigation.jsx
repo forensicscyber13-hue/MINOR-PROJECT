@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { BarChart3, AlertTriangle, FileText } from 'lucide-react'
 import { investigationAPI } from '../services/api'
+import Markdown from '../components/Markdown'
 
 export default function Investigation() {
   const [caseId, setCaseId] = useState(1)
@@ -87,7 +88,7 @@ export default function Investigation() {
             {loading ? (
               <p className="text-slate-500">Generating investigation summary...</p>
             ) : summary ? (
-              <p className="white-space-pre-wrap">{summary.summary}</p>
+              <Markdown text={summary.summary} />
             ) : (
               <p className="text-slate-500">No summary available.</p>
             )}

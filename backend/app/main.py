@@ -16,11 +16,24 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION)
 
-# CORS - tighten for production
+# CORS - restrict to your deployed frontend origin in production via
+# ALLOWED_ORIGINS (comma-separated) in backend/.env. "*" is the dev default.
+# settings import above already loads .env into os.environ.
+_origins_raw = os.getenv("ALLOWED_ORIGINS", "").strip()
+if _origins_raw:
+    _allowed_origins = [o.strip() for o in _origins_raw.split(",") if o.strip()]
+    _allow_credentials = True
+else:
+    # Wildcard: browsers reject Access-Control-Allow-Origin: * together with
+    # credentials, and auth here uses a bearer header (not cookies), so
+    # credentials are disabled for the wildcard case.
+    _allowed_origins = ["*"]
+    _allow_credentials = False
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "*"],
-    allow_credentials=True,
+    allow_origins=_allowed_origins,
+    allow_credentials=_allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )

@@ -1,4 +1,51 @@
-# Deployment — EvidenceFusion AI (Cloudflare)
+# Deployment - EvidenceFusion AI (Cloudflare)
+
+## Quick start: Netlify (frontend) + Python host (backend)
+
+Netlify hosts the **static React build only**. The FastAPI backend must run on a
+Python-capable host (Render, Railway, Fly.io, Hugging Face Spaces, a VPS, or your
+own machine). The frontend talks to it through `VITE_API_BASE_URL`.
+
+### A. Deploy the frontend on Netlify
+1. Push this repository to GitHub.
+2. Netlify → **Add new site** → **Import an existing project** → select the repo.
+3. Netlify reads `netlify.toml` automatically:
+   - Base directory: `frontend`
+   - Build command: `npm run build`
+   - Publish directory: `frontend/dist`
+4. **Site settings → Environment variables** → add:
+   ```
+   VITE_API_BASE_URL = https://your-backend-host.example.com
+   ```
+   Leave it **unset** only if the backend serves the SPA itself (single origin).
+   `VITE_*` values are baked in at build time, so **re-deploy after changing**.
+5. Deploy. `netlify.toml` already provides the SPA redirect so deep links like
+   `/dashboard` work on refresh.
+
+### B. Deploy the backend (any Python host)
+```bash
+cd backend
+pip install -r requirements.txt
+uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+Set these environment variables on the host (never in the frontend, never in git):
+- `SECRET_KEY` (long random string)
+- `ALLOWED_ORIGINS=https://your-site.netlify.app` (comma-separated)
+- `DATABASE_URL` (Postgres URL in production; SQLite for a demo)
+- `GEMINI_API_KEY` (enables AI investigation summaries)
+- `STORAGE_BACKEND=local` + `R2_*` if using Cloudflare R2
+
+### C. Verify
+- `GET https://your-backend-host/health` → `{"status":"healthy"}`
+- Open the Netlify URL → log in → Dashboard renders with real data.
+- Browser devtools → Network: API calls must hit `VITE_API_BASE_URL`, not the
+  Netlify domain.
+
+> **Demo note:** `SQLite` + `STORAGE_BACKEND=local` is fine for a client demo.
+> Ephemeral hosts reset their filesystem on redeploy — move to Postgres + R2
+> before storing real evidence.
+
+---
 
 ## Target Architecture
 ```

@@ -2,8 +2,12 @@ import os
 from dotenv import load_dotenv
 from pathlib import Path
 
-# Load .env from backend folder
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+# Load .env from the backend folder (config.py lives at backend/app/config.py,
+# so the backend dir is parents[1] — parents[2] is the project root and has no .env).
+_BACKEND_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(_BACKEND_DIR / ".env")
+# Fallback: project-root .env if present
+load_dotenv(_BACKEND_DIR.parent / ".env", override=False)
 
 
 class Settings:
@@ -33,7 +37,7 @@ class Settings:
 
     # AI - Google Gemini (server-side only, NEVER exposed to frontend)
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
-    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
     # File upload limits
     MAX_UPLOAD_MB: int = int(os.getenv("MAX_UPLOAD_MB", "500"))
