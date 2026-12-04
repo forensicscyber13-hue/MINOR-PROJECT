@@ -76,3 +76,8 @@ Thumbs.db
 
 # Logs
 *.log
+# Tunnel files
+cloudflared*.txt
+start_tunnel.ps1
+cf_out.log
+cf_err.log
