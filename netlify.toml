@@ -22,7 +22,7 @@
   NODE_VERSION = "18"
   # VITE_API_BASE_URL is baked into the frontend at build time.
   # This must match your public backend URL (Cloudflare Tunnel URL for now).
-  VITE_API_BASE_URL = "https://graphs-situation-photos-analog.trycloudflare.com"
+  VITE_API_BASE_URL = "https://detection-participated-query-lace.trycloudflare.com"
 
 # React Router deep links must always return index.html
 [[redirects]]
