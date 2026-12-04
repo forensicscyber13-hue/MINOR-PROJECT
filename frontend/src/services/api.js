@@ -11,9 +11,6 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (res) => {
-    // The API returns JSON. An HTML body means the request hit the static
-    // host (e.g. Netlify) instead of the backend -> VITE_API_BASE_URL is
-    // missing or wrong. Fail loudly instead of rendering a blank screen.
     const ct = String(res.headers?.['content-type'] || '')
     if (ct.includes('text/html')) {
       return Promise.reject({
@@ -21,8 +18,7 @@ api.interceptors.response.use(
           status: 0,
           data: {
             detail:
-              'API base URL is not configured. Set VITE_API_BASE_URL to your ' +
-              'backend URL in the Netlify environment variables, then redeploy.',
+              'API base URL is not configured. Set VITE_API_BASE_URL to your backend URL in the Netlify environment variables, then redeploy.',
           },
         },
         __apiBaseError: true,
@@ -31,8 +27,6 @@ api.interceptors.response.use(
     return res
   },
   (err) => {
-    // Same guard for non-2xx responses: Netlify/other static hosts return an
-    // HTML error page for API paths when VITE_API_BASE_URL is unset.
     const ct = String(err.response?.headers?.['content-type'] || '')
     if (err.response && ct.includes('text/html')) {
       return Promise.reject({
@@ -40,8 +34,7 @@ api.interceptors.response.use(
           status: err.response.status,
           data: {
             detail:
-              'API base URL is not configured. Set VITE_API_BASE_URL to your ' +
-              'backend URL in the Netlify environment variables, then redeploy.',
+              'API base URL is not configured. Set VITE_API_BASE_URL to your backend URL in the Netlify environment variables, then redeploy.',
           },
         },
         __apiBaseError: true,
@@ -62,12 +55,32 @@ export const authAPI = {
   register: (data) => api.post('/auth/register', data),
   login: (data) => api.post('/auth/login', data),
   me: () => api.get('/auth/me'),
+  passwordResetRequest: (data) => api.post('/auth/password-reset-request', data),
+  passwordResetConfirm: (data) => api.post('/auth/password-reset-confirm', data),
+  verifyEmail: (data) => api.post('/auth/verify-email', data),
+  resendVerification: (data) => api.post('/auth/resend-verification', data),
+  changePassword: (data) => api.post('/auth/change-password', data),
+}
+
+export const usersAPI = {
+  getMe: () => api.get('/users/me'),
+  updateMe: (data) => api.put('/users/me', data),
+  changePassword: (data) => api.post('/users/change-password', data),
+  listApiKeys: () => api.get('/users/api-keys'),
+  createApiKey: (data) => api.post('/users/api-keys', data),
+  deleteApiKey: (id) => api.delete(`/users/api-keys/${id}`),
+  getPreferences: () => api.get('/users/preferences'),
+  updatePreferences: (data) => api.put('/users/preferences', data),
+  dataDeletionRequestCreate: (data) => api.post('/users/data-deletion-request', data),
+  listDataDeletionRequests: () => api.get('/users/data-deletion-request'),
+  deleteAccount: () => api.delete('/users/delete-account'),
 }
 
 export const casesAPI = {
   list: () => api.get('/cases/'),
   create: (data) => api.post('/cases/', data),
   get: (id) => api.get(`/cases/${id}`),
+  update: (id, data) => api.put(`/cases/${id}`, data),
 }
 
 export const evidenceAPI = {

@@ -1,82 +1,105 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Shield, Lock, Mail, User as UserIcon, AlertTriangle } from 'lucide-react'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { Shield, Mail, Lock, AlertTriangle } from 'lucide-react'
 import { authAPI } from '../services/api'
-import { useAuth } from '../context/AuthContext'
+import FormInput from '../components/FormInput'
 
 export default function Login() {
-  const [form, setForm] = useState({ username: 'admin', password: 'Admin@123' })
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [form, setForm] = useState({ username: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const navigate = useNavigate()
-  const { login } = useAuth()
+  const from = location.state?.from?.pathname || '/dashboard'
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
     setLoading(true)
     try {
-      const res = await authAPI.login({ username: form.username, password: form.password })
-      const token = res.data.access_token
-      localStorage.setItem('token', token)
-      const me = await authAPI.me()
-      login(token, me.data)
-      navigate('/dashboard')
+      const res = await authAPI.login(form)
+      localStorage.setItem('token', res.data.access_token)
+      localStorage.setItem('user', JSON.stringify(res.data.user || {}))
+      navigate(from, { replace: true })
     } catch (err) {
-      setError(err.response?.data?.detail || 'Login failed')
+      setError(err.response?.data?.detail || 'Login failed. Please try again.')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-forensic-dark p-4">
+    <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-4">
       <div className="w-full max-w-md">
-        <div className="card mb-8">
-          <div className="flex items-center gap-2 mb-6">
-            <Shield className="w-8 h-8 text-cyan-400" />
-            <span className="text-2xl font-bold tracking-tight">EvidenceFusion<span className="text-cyan-400">AI</span></span>
+        <div className="mb-8">
+          <div className="flex items-center gap-2 mb-3">
+            <Shield className="w-7 h-7 text-[var(--accent)]" />
+            <span className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
+              EvidenceFusion<span className="text-[var(--accent)]">AI</span>
+            </span>
           </div>
-          <p className="text-slate-400 text-sm mb-6">Digital Forensics &amp; Cyberattack Investigation Platform</p>
+          <p className="text-[var(--text-muted)] text-sm">Digital Forensics &amp; Cyberattack Investigation Platform</p>
+        </div>
+
+        <div className="rounded-2xl bg-[var(--card-bg)] p-8 shadow-2xl border border-[var(--border)]">
+          <h2 className="mb-6 text-lg font-semibold text-[var(--text-primary)]">Sign in to your account</h2>
+
           {error && (
-            <div className="mb-4 p-3 rounded-lg bg-danger/10 border border-danger/50 text-danger text-sm flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4" /> {error}
+            <div className="mb-6 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/40 p-4 text-xs text-[var(--danger)]">
+              <AlertTriangle className="w-3 h-3 mr-2 mt-0.5" />
+              {error}
             </div>
           )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="label">Username</label>
-              <div className="relative">
-                <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input
-                  className="input pl-10"
-                  value={form.username}
-                  onChange={(e) => setForm({ ...form, username: e.target.value })}
-                  placeholder="admin"
-                />
-              </div>
+            <FormInput
+              label="Username or Email"
+              name="username"
+              value={form.username}
+              onChange={(e) => setForm({ ...form, username: e.target.value })}
+              required
+              placeholder="Enter your username or email"
+            />
+            <FormInput
+              label="Password"
+              type="password"
+              name="password"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              required
+              placeholder="Enter your password"
+              showPassword
+            />
+
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input type="checkbox" className="rounded bg-[var(--bg-elevated)] border-[var(--border)] text-[var(--accent)] focus:ring-0" />
+                <span className="text-[var(--text-muted)] text-xs">Remember me</span>
+              </label>
+              <a href="/reset-password" className="text-xs text-[var(--accent)] hover:underline">Forgot password?</a>
             </div>
-            <div>
-              <label className="label">Password</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input
-                  className="input pl-10"
-                  type="password"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                />
-              </div>
-            </div>
-            <button className="btn-primary w-full" disabled={loading}>
-              {loading ? 'Signing in...' : 'Sign In'}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full btn-primary disabled:opacity-50 disabled:pointer-events-none"
+            >
+              {loading ? 'Signing in…' : 'Sign In'}
             </button>
           </form>
-          <div className="mt-6 pt-4 border-t border-slate-700/50 text-xs text-slate-500 mono space-y-1">
-            <div>Demo credentials:</div>
-            <div>admin / Admin@123 (admin)</div>
-            <div>investigator / Investigator@123</div>
-            <div>viewer / Viewer@123</div>
+
+          <p className="mt-6 text-center text-xs text-[var(--text-muted)]">
+            New to EvidenceFusion AI?
+            <a href="/register" className="text-[var(--accent)] hover:underline font-medium ml-1">Create an account</a>
+          </p>
+
+          <div className="mt-6 border-t border-[var(--border)]/50 pt-6">
+            <p className="text-xs text-[var(--text-muted)] mb-3">Demo credentials</p>
+            <div className="space-y-1 text-xs text-[var(--text-secondary)] font-mono">
+              <div>admin / Admin@123 (admin)</div>
+              <div>investigator / Investigator@123</div>
+              <div>viewer / Viewer@123 (read-only)</div>
+            </div>
           </div>
         </div>
       </div>

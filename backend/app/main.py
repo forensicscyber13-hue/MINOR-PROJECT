@@ -1,13 +1,17 @@
 import os
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from app.database import engine, Base, get_db
 from app import models
 from app.config import settings
-from app.routers import auth, cases, evidence, anti_trace, threat_replay, investigation, audit
+from app.routers import (
+    auth, cases, evidence, anti_trace, threat_replay,
+    investigation, audit, auth_extended, users,
+)
 from app.deps import get_current_user, require_role
 from app.auth import get_password_hash
 
@@ -16,17 +20,22 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION)
 
+# ---- Security middleware ----
+# Trusted host header validation (restrict in production)
+_allowed_hosts = os.getenv("ALLOWED_HOSTS", "*").strip()
+if _allowed_hosts != "*":
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=[h.strip() for h in _allowed_hosts.split(",") if h.strip()],
+    )
+
 # CORS - restrict to your deployed frontend origin in production via
 # ALLOWED_ORIGINS (comma-separated) in backend/.env. "*" is the dev default.
-# settings import above already loads .env into os.environ.
 _origins_raw = os.getenv("ALLOWED_ORIGINS", "").strip()
 if _origins_raw:
     _allowed_origins = [o.strip() for o in _origins_raw.split(",") if o.strip()]
     _allow_credentials = True
 else:
-    # Wildcard: browsers reject Access-Control-Allow-Origin: * together with
-    # credentials, and auth here uses a bearer header (not cookies), so
-    # credentials are disabled for the wildcard case.
     _allowed_origins = ["*"]
     _allow_credentials = False
 
@@ -38,13 +47,39 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ---- Security headers middleware ----
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    # CSP: allow self + inline styles needed by Tailwind + your backend domain
+    csp = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: https:; "
+        "connect-src 'self' https:; "
+        "font-src 'self' https: data:; "
+        "frame-ancestors 'none';"
+    )
+    response.headers["Content-Security-Policy"] = csp
+    return response
+
+
+# ---- Routers ----
 app.include_router(auth.router)
+app.include_router(auth_extended.router)
+app.include_router(users.router)
 app.include_router(cases.router)
 app.include_router(evidence.router)
 app.include_router(anti_trace.router)
 app.include_router(threat_replay.router)
 app.include_router(investigation.router)
 app.include_router(audit.router)
+
 
 # Serve built frontend (single-origin deployment)
 FRONTEND_DIST = os.path.join(
@@ -55,7 +90,7 @@ FRONTEND_DIST = os.path.join(
 INDEX_HTML = os.path.join(FRONTEND_DIST, "index.html")
 
 API_PREFIXES = (
-    "/auth/", "/cases/", "/evidence/", "/anti-trace/",
+    "/auth/", "/users/", "/cases/", "/evidence/", "/anti-trace/",
     "/threat-replay/", "/investigation/", "/audit/",
     "/docs", "/openapi.json", "/health", "/favicon.ico", "/assets",
 )
@@ -65,6 +100,10 @@ API_PREFIXES = (
 FRONTEND_ROUTES = {
     "/", "/login", "/dashboard", "/cases", "/evidence", "/anti-trace",
     "/threat-replay", "/evidence-fusion", "/investigation", "/audit",
+    "/reset-password", "/verify-email", "/settings", "/settings/profile",
+    "/settings/api-keys", "/settings/preferences", "/settings/data-deletion",
+    "/onboarding", "/privacy", "/terms", "/refund", "/contact", "/team",
+    "/404",
 }
 
 if os.path.isdir(FRONTEND_DIST):
@@ -73,7 +112,7 @@ if os.path.isdir(FRONTEND_DIST):
 
 
 @app.middleware("http")
-async def spa_fallback(request, call_next):
+async def spa_fallback(request: Request, call_next):
     """Serve the React SPA for browser navigations, including routes whose
     paths collide with API endpoints (FastAPI would otherwise redirect
     /cases -> /cases/ and return a JSON 401 instead of the app)."""
@@ -110,6 +149,7 @@ def seed_default_users():
                 hashed_password=get_password_hash("Admin@123"),
                 role="admin",
                 is_active=True,
+                is_verified=True,
             )
             db.add(admin)
         if not db.query(models.User).filter(models.User.username == "investigator").first():
@@ -119,6 +159,7 @@ def seed_default_users():
                 hashed_password=get_password_hash("Investigator@123"),
                 role="investigator",
                 is_active=True,
+                is_verified=True,
             )
             db.add(inv)
         if not db.query(models.User).filter(models.User.username == "viewer").first():
@@ -128,6 +169,7 @@ def seed_default_users():
                 hashed_password=get_password_hash("Viewer@123"),
                 role="viewer",
                 is_active=True,
+                is_verified=True,
             )
             db.add(viewer)
         db.commit()

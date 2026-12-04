@@ -1,13 +1,15 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 
 
 # ---- Auth ----
+
+
 class UserCreate(BaseModel):
     email: EmailStr
-    username: str
-    password: str
+    username: str = Field(min_length=3, max_length=100)
+    password: str = Field(min_length=8, max_length=128)
 
 
 class UserLogin(BaseModel):
@@ -21,6 +23,10 @@ class UserOut(BaseModel):
     username: str
     role: str
     is_active: bool
+    is_verified: bool
+    company_name: Optional[str] = None
+    job_title: Optional[str] = None
+    phone: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -31,10 +37,35 @@ class Token(BaseModel):
     token_type: str
 
 
+# ---- Password Reset ----
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+# ---- Email Verification ----
+
+
+class EmailVerify(BaseModel):
+    token: str
+
+
+class ResendVerification(BaseModel):
+    email: EmailStr
+
+
 # ---- Case ----
+
+
 class CaseCreate(BaseModel):
-    case_number: str
-    title: str
+    case_number: str = Field(min_length=1, max_length=100)
+    title: str = Field(min_length=1, max_length=255)
     description: Optional[str] = None
 
 
@@ -58,6 +89,8 @@ class CaseOut(BaseModel):
 
 
 # ---- Evidence ----
+
+
 class EvidenceOut(BaseModel):
     id: int
     case_id: int
@@ -82,6 +115,8 @@ class EvidenceUploadResponse(BaseModel):
 
 
 # ---- AntiTrace ----
+
+
 class IntegrityVerifyOut(BaseModel):
     evidence_id: int
     original_filename: str
@@ -95,6 +130,8 @@ class IntegrityVerifyOut(BaseModel):
 
 
 # ---- ThreatReplay ----
+
+
 class EventCreate(BaseModel):
     case_id: int
     evidence_id: Optional[int] = None
@@ -130,6 +167,8 @@ class TimelineOut(BaseModel):
 
 
 # ---- EvidenceFusion / Correlation ----
+
+
 class CorrelationOut(BaseModel):
     id: int
     evidence_id: int
@@ -143,6 +182,8 @@ class CorrelationOut(BaseModel):
 
 
 # ---- AI Investigation ----
+
+
 class InvestigationSummaryOut(BaseModel):
     case_id: int
     summary: str
@@ -155,6 +196,8 @@ class InvestigationSummaryOut(BaseModel):
 
 
 # ---- Audit ----
+
+
 class AuditLogOut(BaseModel):
     id: int
     user_id: Optional[int]
@@ -166,3 +209,87 @@ class AuditLogOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# ---- User API Keys ----
+
+
+class APIKeyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    expires_in_days: Optional[int] = Field(default=None, gt=0)
+
+
+class APIKeyOut(BaseModel):
+    id: int
+    name: str
+    key_prefix: str
+    is_active: bool
+    last_used_at: Optional[datetime]
+    created_at: datetime
+    expires_at: Optional[datetime]
+
+    class Config:
+        from_attributes = True
+
+
+class APIKeyResponse(BaseModel):
+    """Returned only once on creation - contains the full key"""
+    key: str
+    key_prefix: str
+    name: str
+
+
+# ---- User Preferences ----
+
+
+class UserPreferencesUpdate(BaseModel):
+    theme: Optional[str] = None
+    language: Optional[str] = None
+    email_notifications: Optional[bool] = None
+
+
+class UserPreferencesOut(BaseModel):
+    id: int
+    theme: str
+    language: str
+    email_notifications: bool
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# ---- Data Deletion Request ----
+
+
+class DataDeletionRequestCreate(BaseModel):
+    reason: Optional[str] = None
+
+
+class DataDeletionRequestOut(BaseModel):
+    id: int
+    reason: Optional[str]
+    status: str
+    created_at: datetime
+    processed_at: Optional[datetime]
+
+    class Config:
+        from_attributes = True
+
+
+# ---- User Profile ----
+
+
+class UserProfileUpdate(BaseModel):
+    company_name: Optional[str] = None
+    job_title: Optional[str] = None
+    phone: Optional[str] = None
+
+
+# ---- Change Password ----
+
+
+class ChangePassword(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
