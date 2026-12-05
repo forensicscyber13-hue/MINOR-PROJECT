@@ -12,6 +12,16 @@ router = APIRouter(prefix="/cases", tags=["cases"])
 @router.post("/", response_model=schemas.CaseOut)
 def create_case(case_in: schemas.CaseCreate, db: Session = Depends(get_db),
                 current_user: models.User = Depends(get_current_user)):
+    existing = (
+        db.query(models.Case)
+        .filter(models.Case.case_number == case_in.case_number)
+        .first()
+    )
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail=f'Case number "{case_in.case_number}" already exists. Please use a unique case number.',
+        )
     return evidence_service.create_case(db, case_in, current_user.id)
 
 
