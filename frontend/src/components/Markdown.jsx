@@ -19,7 +19,7 @@ function inline(text, keyPrefix) {
       )
     } else if (tok.startsWith('`')) {
       parts.push(
-        <code key={k} className="px-1 py-0.5 rounded bg-slate-700/70 text-cyan-300 text-[0.9em] break-all">
+        <code key={k} className="px-1 py-0.5 rounded bg-[var(--bg-elevated)] text-accent text-[0.9em] break-all">
           {tok.slice(1, -1)}
         </code>
       )
@@ -68,7 +68,7 @@ export default function Markdown({ text }) {
       flushList()
       const cls = h[1].length <= 2 ? 'text-base' : 'text-sm'
       blocks.push(
-        <p key={`h-${blocks.length}`} className={`font-bold text-cyan-300 mt-3 mb-1 ${cls}`}>
+        <p key={`h-${blocks.length}`} className={`font-bold text-accent mt-3 mb-1 ${cls}`}>
           {inline(h[2], `h-${blocks.length}`)}
         </p>
       )

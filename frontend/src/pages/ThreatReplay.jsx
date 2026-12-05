@@ -164,7 +164,7 @@ export default function ThreatReplay() {
                   ) : (
                     techniques.map((t) => (
                       <tr key={t.technique}>
-                        <td className="table-cell font-mono text-xs text-cyan-300">{t.technique}</td>
+                        <td className="table-cell font-mono text-xs text-accent">{t.technique}</td>
                         <td className="table-cell text-xs">{t.technique_name}</td>
                         <td className="table-cell text-xs">{t.tactic}</td>
                         <td className="table-cell text-xs">{t.events.length}</td>

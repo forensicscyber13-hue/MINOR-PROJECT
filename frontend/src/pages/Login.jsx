@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Shield, Mail, Lock, AlertTriangle } from 'lucide-react'
 import { authAPI } from '../services/api'
+import { useAuth } from '../context/AuthContext'
 import FormInput from '../components/FormInput'
 
 export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { login } = useAuth()
   const [form, setForm] = useState({ username: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -18,8 +20,25 @@ export default function Login() {
     setLoading(true)
     try {
       const res = await authAPI.login(form)
-      localStorage.setItem('token', res.data.access_token)
-      localStorage.setItem('user', JSON.stringify(res.data.user || {}))
+      const token = res.data.access_token
+      // Store the JWT first: the request interceptor reads it from
+      // localStorage, and the profile fetch below needs it.
+      localStorage.setItem('token', token)
+
+      // The login response only carries the JWT; fetch the profile so the UI
+      // has a real user object (username, role, verification state).
+      let profile = res.data.user
+      if (!profile || !profile.username) {
+        try {
+          const me = await authAPI.me()
+          profile = me.data
+        } catch {
+          profile = profile || {}
+        }
+      }
+
+      // Use the context setter so React state updates, not just localStorage.
+      login(token, profile || {})
       navigate(from, { replace: true })
     } catch (err) {
       setError(err.response?.data?.detail || 'Login failed. Please try again.')

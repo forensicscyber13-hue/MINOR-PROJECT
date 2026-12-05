@@ -49,7 +49,7 @@ export default function Investigation() {
           <div className="space-y-2">
             {(summary?.references || []).map((ref) => (
               <div key={ref.id} className="p-3 rounded-lg bg-slate-800/50 border border-slate-700/50">
-                <div className="text-xs font-medium text-cyan-300 mb-1">
+                <div className="text-xs font-medium text-accent mb-1">
                   Evidence #{ref.id} — {ref.filename}
                 </div>
                 <div className="text-xs text-slate-300 font-mono break-all">SHA-256: {ref.sha256}</div>
@@ -65,7 +65,7 @@ export default function Investigation() {
             )}
             {(summary?.verified_findings || []).length > 0 && (
               <div className="p-3 rounded-lg bg-slate-800/50 border border-slate-700/50">
-                <div className="text-xs font-medium text-cyan-300 mb-2">Verified Findings</div>
+                <div className="text-xs font-medium text-accent mb-2">Verified Findings</div>
                 <ul className="space-y-1">
                   {summary.verified_findings.map((f, i) => (
                     <li key={i} className="text-xs text-slate-300 font-mono break-all">• {f}</li>
@@ -113,7 +113,7 @@ export default function Investigation() {
                 <div className="text-xs text-slate-400">{ref.filename}</div>
               </div>
               <div className="text-right min-w-0">
-                <div className="text-xs font-mono text-cyan-400 break-all">{ref.sha256}</div>
+                <div className="text-xs font-mono text-accent break-all">{ref.sha256}</div>
                 <div className="text-xs text-slate-500">SHA-256</div>
               </div>
             </div>

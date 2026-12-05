@@ -145,11 +145,27 @@
 
 @layer components {
   .card {
-    @apply bg-[var(--card-bg)] border border-[var(--border)] rounded-xl p-6 shadow-lg;
-    transition: background-color 0.3s ease, border-color 0.3s ease;
+    @apply border rounded-xl p-5 sm:p-6;
+    background-color: var(--card-bg);
+    background-image: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--card-bg) 92%, var(--accent) 8%) 0%,
+      var(--card-bg) 55%
+    );
+    border-color: var(--border);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 24px -16px rgba(0, 0, 0, 0.6);
+    transition: background-color 0.3s ease, border-color 0.3s ease,
+      transform 0.2s ease, box-shadow 0.2s ease;
   }
   .card-hover {
-    @apply cursor-pointer hover:border-[var(--accent)] hover:bg-[var(--bg-elevated)] transition-all duration-200;
+    @apply cursor-pointer;
+    border-color: var(--border);
+  }
+  .card-hover:hover {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    transform: translateY(-2px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3),
+      0 18px 36px -20px color-mix(in srgb, var(--accent) 55%, transparent);
   }
   .btn-primary {
     @apply bg-[var(--accent)] text-[var(--bg)] px-4 py-2.5 rounded-lg font-semibold hover:[background-color:var(--accent-hover)] transition-all duration-200 shadow-lg;
@@ -199,6 +215,98 @@
   .topbar {
     @apply sticky top-0 z-10 bg-[var(--bg)] backdrop-blur border-b border-[var(--border)];
     transition: background-color 0.3s ease, border-color 0.3s ease;
+  }
+
+  /* ---- App shell layout (authenticated pages) ---- */
+  /* Fixed top bar that spans the viewport, offset by the sidebar on desktop. */
+  .app-topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 56px;
+    z-index: 40;
+    background-color: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .app-topbar-inner {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0 1rem;
+    max-width: 100%;
+  }
+  @media (min-width: 1024px) {
+    .app-topbar-inner {
+      padding-left: 17.5rem;
+    }
+  }
+
+  /* Main scroll region: clears the fixed top bar, and the sidebar on desktop. */
+  .app-main {
+    padding-top: 56px;
+    min-height: 100vh;
+    min-width: 0;
+  }
+  @media (min-width: 1024px) {
+    .app-main {
+      padding-left: 16rem;
+    }
+  }
+
+  /* Sidebar: off-canvas on mobile, docked on desktop. */
+  .app-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 16rem;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--sidebar-bg);
+    border-right: 1px solid var(--border);
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+      background-color 0.3s ease, border-color 0.3s ease;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .app-sidebar.open {
+    transform: translateX(0);
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.55);
+  }
+  @media (min-width: 1024px) {
+    .app-sidebar {
+      transform: translateX(0);
+      box-shadow: none;
+    }
+  }
+
+  .sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    background-color: rgba(2, 6, 23, 0.7);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  @media (min-width: 1024px) {
+    .sidebar-backdrop {
+      display: none;
+    }
+  }
+
+  /* Prevent background scroll while the mobile drawer is open */
+  body.drawer-open {
+    overflow: hidden;
   }
 
   /* Auth loader */
@@ -251,7 +359,8 @@
   .bg-forensic-dark { background-color: var(--bg); }
   .bg-forensic-dark\/80 { background-color: rgba(15, 23, 42, 0.8); }
   .bg-forensic-panel { background-color: var(--card-bg); }
-  .bg-cyan-500\/20 { background-color: rgba(6, 182, 212, 0.2); }
+  .bg-cyan-500\/20 { background-color: var(--accent-soft); }
+  .bg-cyan-500\/40 { background-color: color-mix(in srgb, var(--accent) 35%, transparent); }
   .bg-slate-700\/50 { background-color: rgba(51, 65, 85, 0.5); }
   .bg-slate-800\/50 { background-color: rgba(30, 41, 59, 0.5); }
   .bg-danger\/20 { background-color: rgba(239, 68, 68, 0.2); }
@@ -274,4 +383,16 @@
   .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -4px rgba(0, 0, 0, 0.2); }
   .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4); }
   .backdrop-blur { backdrop-filter: blur(12px); }
+
+  /* Theme-aware accent helpers (replace hardcoded cyan/blue/orange) */
+  .text-accent { color: var(--accent); }
+  .text-accent-strong { color: var(--accent-hover); }
+  .bg-accent-soft { background-color: var(--accent-soft); }
+  .border-accent { border-color: var(--accent); }
+  .text-success { color: var(--success); }
+  .text-warn { color: var(--warn); }
+  .text-info { color: var(--info); }
+  .bg-success-soft { background-color: var(--success-soft); }
+  .bg-warn-soft { background-color: var(--warn-soft); }
+  .bg-info-soft { background-color: var(--info-soft); }
 }

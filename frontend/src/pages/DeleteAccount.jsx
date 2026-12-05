@@ -32,7 +32,7 @@ export default function DeleteAccount() {
 
   if (step === 'done') {
     return (
-      <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-4">
+      <div className="flex items-center justify-center py-16 px-2">
         <div className="w-full max-w-md">
           <div className="rounded-2xl bg-[var(--card-bg)] p-8 shadow-2xl border border-[var(--border)] text-center">
             <div className="w-16 h-16 rounded-full bg-[var(--success-soft)] flex items-center justify-center mx-auto mb-4">
@@ -55,7 +55,7 @@ export default function DeleteAccount() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-4">
+    <div className="flex items-start justify-center py-4 px-2">
       <div className="w-full max-w-md">
         <div className="mb-8 flex items-center gap-2">
           <button onClick={() => window.history.back()} className="btn-ghost">

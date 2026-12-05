@@ -55,7 +55,7 @@ export default function Audit() {
                   <tr key={l.id}>
                     <td className="table-cell font-mono text-xs text-slate-400">{new Date(l.created_at).toLocaleString()}</td>
                     <td className="table-cell text-xs">{l.user_id ?? 'system'}</td>
-                    <td className="table-cell text-xs font-medium text-cyan-300">{l.action}</td>
+                    <td className="table-cell text-xs font-medium text-accent">{l.action}</td>
                     <td className="table-cell text-xs">{l.resource_type ?? '—'}</td>
                     <td className="table-cell text-xs text-slate-300">{l.details ?? '—'}</td>
                   </tr>

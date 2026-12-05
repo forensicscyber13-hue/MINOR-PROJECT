@@ -32,53 +32,45 @@ export default function Settings() {
   if (loading) return <div className="flex flex-col items-center justify-center min-h-[400px] py-20 text-center"><div className="w-8 h-8 border-4 border-[var(--bg-elevated)] border-t-[var(--accent)] rounded-full animate-spin mb-4" /><p className="text-[var(--text-muted)]">Loading settings…</p></div>
 
   return (
-    <div className="min-h-screen bg-[var(--bg)]">
-      <nav className="topbar">
-        <div className="flex items-center justify-between px-6 py-3">
-          <button onClick={() => navigate('/dashboard')} className="btn-ghost mr-4">
-            Back to Dashboard
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+          Settings
+        </h1>
+        <p className="text-sm text-[var(--text-muted)] mt-1">
+          Manage your profile, API keys, preferences and privacy.
+        </p>
+      </div>
+
+      {/* Section tabs */}
+      <div
+        className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 border-b border-[var(--border)]"
+        role="tablist"
+        aria-label="Settings sections"
+      >
+        {SETTINGS_SECTIONS.map((s) => (
+          <button
+            key={s.id}
+            role="tab"
+            aria-selected={activeSection === s.id}
+            onClick={() => setActiveSection(s.id)}
+            className={`flex items-center gap-2 px-3.5 py-2.5 rounded-t-lg text-sm font-medium whitespace-nowrap transition-all duration-200 border-b-2 -mb-px ${
+              activeSection === s.id
+                ? 'border-[var(--accent)] text-[var(--accent)] bg-[var(--nav-active-bg)]'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+            }`}
+          >
+            <s.icon className="w-4 h-4 shrink-0" />
+            <span>{s.label}</span>
           </button>
-          <span className="font-semibold text-[var(--text-secondary)]">Settings</span>
-          <div className="flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)]" /> API Online
-          </div>
-        </div>
-      </nav>
+        ))}
+      </div>
 
-      <div className="flex flex-col lg:flex-row min-h-[calc(100vh-56px)]">
-        {/* Sidebar */}
-        <aside className="sidebar w-full lg:w-64 hidden lg:block">
-          <div className="p-6 border-b border-[var(--border)]">
-            <div className="flex items-center gap-2 mb-6">
-              <Shield className="w-7 h-7 text-[var(--accent)]" />
-              <span className="font-bold text-lg tracking-tight">EvidenceFusion<span className="text-[var(--accent)]">AI</span></span>
-            </div>
-          </div>
-          <nav className="p-3 space-y-1">
-            {SETTINGS_SECTIONS.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => setActiveSection(s.id)}
-                className={`flex items-center gap-3 w-full px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${
-                  activeSection === s.id
-                    ? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border-r-2 border-[var(--nav-active-border)]'
-                    : 'text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <s.icon className="w-5 h-5" />
-                <span>{s.label}</span>
-              </button>
-            ))}
-          </nav>
-        </aside>
-
-        {/* Main content */}
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8">
-          {activeSection === 'profile' && <ProfileSection user={userData} onUpdated={setUserData} />}
-          {activeSection === 'api-keys' && <ApiKeysSection />}
-          {activeSection === 'preferences' && <PreferencesSection theme={theme} setTheme={setTheme} />}
-          {activeSection === 'data-deletion' && <DataDeletionSection user={user} />}
-        </main>
+      <div>
+        {activeSection === 'profile' && <ProfileSection user={userData} onUpdated={setUserData} />}
+        {activeSection === 'api-keys' && <ApiKeysSection />}
+        {activeSection === 'preferences' && <PreferencesSection theme={theme} setTheme={setTheme} />}
+        {activeSection === 'data-deletion' && <DataDeletionSection user={user} />}
       </div>
     </div>
   )

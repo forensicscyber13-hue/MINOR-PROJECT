@@ -34,24 +34,15 @@ export default function DataDeletion() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)]">
-      <nav className="topbar">
-        <div className="flex items-center justify-between px-6 py-3">
-          <button onClick={() => window.history.back()} className="btn-ghost mr-2">
-            Back
-          </button>
-          <span className="font-semibold text-[var(--text-secondary)]">Data Deletion Request</span>
-          <div className="flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)]" /> API Online
-          </div>
-        </div>
-      </nav>
+    <div className="max-w-3xl mx-auto">
+      <button onClick={() => window.history.back()} className="btn-ghost mb-4 -ml-4">
+        ← Back
+      </button>
 
-      <div className="max-w-3xl mx-auto p-6">
-        <div className="flex items-center gap-2 mb-6">
-          <FileText className="w-6 h-6 text-[var(--accent)]" />
-          <h1 className="text-xl font-bold text-[var(--text-primary)]">Data Deletion Request</h1>
-        </div>
+      <div className="flex items-center gap-2 mb-6">
+        <FileText className="w-6 h-6 text-[var(--accent)]" />
+        <h1 className="text-xl font-bold text-[var(--text-primary)]">Data Deletion Request</h1>
+      </div>
 
         <p className="text-[var(--text-muted)] mb-6">
           Request deletion of your personal data. We will review your request and process it according to our retention policies.
@@ -105,6 +96,5 @@ export default function DataDeletion() {
           </div>
         )}
       </div>
-    </div>
   )
 }

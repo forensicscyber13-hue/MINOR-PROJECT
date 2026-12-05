@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { Shield, LogOut, User, LayoutDashboard, File, FileText, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin } from 'lucide-react'
+import { Shield, LogOut, User, LayoutDashboard, File, FileText, ClipboardList, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
@@ -57,96 +57,220 @@ const Private = ({ children }) => {
   return children
 }
 
-const NavLink = ({ to, icon: Icon, label, active }) => {
+const NavLink = ({ to, icon: Icon, label, active, onNavigate }) => {
   const nav = useNavigate()
-  const isActive = active
   return (
     <button
-      onClick={() => nav(to)}
-      className={`flex items-center gap-3 w-full px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${isActive ? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] border-r-2 border-[var(--nav-active-border)]' : 'text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'}`}
+      onClick={() => {
+        nav(to)
+        if (onNavigate) onNavigate()
+      }}
+      aria-current={active ? 'page' : undefined}
+      className={`flex items-center gap-3 w-full px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+        active
+          ? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-text)] shadow-[inset_3px_0_0_0_var(--nav-active-border)]'
+          : 'text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+      }`}
     >
-      <Icon className="w-5 h-5" />
-      <span>{label}</span>
+      <Icon className="w-[18px] h-[18px] shrink-0" />
+      <span className="truncate">{label}</span>
     </button>
   )
 }
 
-const Sidebar = () => {
+const Sidebar = ({ open, onClose }) => {
   const { user, logout } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const active = (path) => location.pathname === path
+  const active = (path) =>
+    location.pathname === path ||
+    (path !== '/dashboard' && location.pathname.startsWith(path + '/'))
+
+  // Close the mobile drawer whenever the route changes
+  useEffect(() => {
+    onClose?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname])
+
+  // Lock background scroll while the mobile drawer is open
+  useEffect(() => {
+    document.body.classList.toggle('drawer-open', open)
+    return () => document.body.classList.remove('drawer-open')
+  }, [open])
+
+  const navItems = [
+    { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { to: '/cases', icon: File, label: 'Cases' },
+    { to: '/evidence', icon: FileText, label: 'Evidence' },
+    { to: '/anti-trace', icon: ShieldAlert, label: 'AntiTrace' },
+    { to: '/threat-replay', icon: Activity, label: 'ThreatReplay' },
+    { to: '/evidence-fusion', icon: Network, label: 'EvidenceFusion' },
+    { to: '/investigation', icon: BarChart3, label: 'Investigation' },
+    { to: '/audit', icon: ClipboardList, label: 'Audit Log' },
+    { to: '/settings', icon: Settings, label: 'Settings' },
+  ]
 
   return (
-    <aside className="sidebar">
-      <div className="p-6 border-b border-[var(--border)]">
-        <div className="flex items-center gap-2">
-          <Shield className="w-7 h-7 text-[var(--accent)]" />
-          <span className="font-bold text-lg tracking-tight">EvidenceFusion<span className="text-[var(--accent)]">AI</span></span>
-        </div>
-        <p className="text-xs text-[var(--text-muted)] mt-1 mono">Digital Forensics Platform</p>
-      </div>
-      <nav className="p-3 space-y-1">
-        <NavLink to="/dashboard" icon={LayoutDashboard} label="Dashboard" active={active('/dashboard')} />
-        <NavLink to="/cases" icon={File} label="Cases" active={active('/cases')} />
-        <NavLink to="/evidence" icon={File} label="Evidence" active={active('/evidence')} />
-        <NavLink to="/anti-trace" icon={ShieldAlert} label="AntiTrace" active={active('/anti-trace')} />
-        <NavLink to="/threat-replay" icon={Activity} label="ThreatReplay" active={active('/threat-replay')} />
-        <NavLink to="/evidence-fusion" icon={Network} label="EvidenceFusion" active={active('/evidence-fusion')} />
-        <NavLink to="/investigation" icon={BarChart3} label="Investigation" active={active('/investigation')} />
-        <NavLink to="/audit" icon={FileText} label="Audit Log" active={active('/audit')} />
-        <NavLink to="/settings" icon={Settings} label="Settings" active={active('/settings')} />
-      </nav>
-      <div className="mt-auto p-4 border-t border-[var(--border)]">
-        <div className="flex items-center gap-3 p-2 bg-[var(--bg-elevated)] rounded-lg">
-          <Eye className="w-4 h-4 text-[var(--text-muted)]" />
-          <div>
-            <div className="text-sm font-medium text-[var(--text-primary)]">{user?.username}</div>
-            <div className="text-xs text-[var(--text-muted)] capitalize mono">{user?.role}</div>
-          </div>
-        </div>
-        <button onClick={logout} className="mt-3 w-full btn-danger text-xs">
-          Logout
-        </button>
+    <>
+      {open && (
         <button
-          onClick={() => navigate('/delete-account')}
-          className="mt-2 w-full btn-ghost text-xs"
-        >
-          Delete Account
-        </button>
-      </div>
-    </aside>
+          className="sidebar-backdrop lg:hidden"
+          onClick={onClose}
+          aria-label="Close navigation menu"
+          tabIndex={-1}
+        />
+      )}
+      <aside
+        id="app-sidebar"
+        className={`app-sidebar ${open ? 'open' : ''}`}
+        aria-label="Main navigation"
+      >
+        <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-9 h-9 rounded-lg bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center shrink-0">
+              <Shield className="w-5 h-5 text-[var(--accent)]" />
+            </span>
+            <div className="min-w-0">
+              <div className="font-bold text-[15px] leading-tight tracking-tight truncate">
+                EvidenceFusion<span className="text-[var(--accent)]">AI</span>
+              </div>
+              <div className="text-[10px] text-[var(--text-muted)] mono truncate">
+                v1.0 · Forensics
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="lg:hidden p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+            aria-label="Close navigation menu"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+          <p className="px-3.5 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-widest text-[var(--text-muted)]">
+            Investigation
+          </p>
+          {navItems.map((item) => (
+            <NavLink
+              key={item.to}
+              {...item}
+              active={active(item.to)}
+              onNavigate={onClose}
+            />
+          ))}
+        </nav>
+
+        <div className="p-3 border-t border-[var(--border)] space-y-2">
+          <div className="flex items-center gap-3 px-2.5 py-2 bg-[var(--bg-elevated)] rounded-lg">
+            <span className="w-8 h-8 rounded-full bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center shrink-0">
+              <User className="w-4 h-4 text-[var(--accent)]" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium text-[var(--text-primary)] truncate">
+                {user?.username}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] capitalize mono truncate">
+                {user?.role}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              logout()
+              onClose?.()
+            }}
+            className="w-full btn-danger text-xs py-2"
+          >
+            <LogOut className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+            Logout
+          </button>
+          <button
+            onClick={() => {
+              navigate('/delete-account')
+              onClose?.()
+            }}
+            className="w-full btn-ghost text-xs py-2"
+          >
+            Delete Account
+          </button>
+        </div>
+      </aside>
+    </>
   )
 }
 
-const TopBar = () => {
+const TopBar = ({ onToggleSidebar, sidebarOpen }) => {
   const { user } = useAuth()
-  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const location = useLocation()
+
+  const titles = {
+    '/dashboard': 'Dashboard',
+    '/cases': 'Cases',
+    '/evidence': 'Evidence',
+    '/anti-trace': 'AntiTrace',
+    '/threat-replay': 'ThreatReplay',
+    '/evidence-fusion': 'EvidenceFusion',
+    '/investigation': 'Investigation',
+    '/audit': 'Audit Log',
+    '/settings': 'Settings',
+    '/delete-account': 'Delete Account',
+    '/data-deletion': 'Data Deletion',
+  }
+  const title =
+    titles[location.pathname] ||
+    (location.pathname.startsWith('/cases/') ? 'Case Details' : 'EvidenceFusion AI')
 
   return (
-    <header className="topbar">
-      <div className="flex items-center justify-between px-6 py-3">
-        <div className="flex items-center gap-3">
+    <header className="app-topbar">
+      <div className="app-topbar-inner">
+        <div className="flex items-center gap-3 min-w-0">
           <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="lg:hidden text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-            aria-label="Toggle sidebar"
+            onClick={onToggleSidebar}
+            className="lg:hidden p-2 -ml-2 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+            aria-label="Open navigation menu"
+            aria-expanded={sidebarOpen}
+            aria-controls="app-sidebar"
           >
-            {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            <Menu className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <Shield className="w-5 h-5 text-[var(--accent)]" />
-            <span className="font-semibold text-[var(--text-secondary)] hidden sm:block">EvidenceFusion AI</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <Shield className="w-5 h-5 text-[var(--accent)] shrink-0 hidden sm:block" />
+            <span className="font-semibold text-[var(--text-secondary)] truncate">
+              {title}
+            </span>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)]" />
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="hidden sm:flex items-center gap-1.5 text-xs text-[var(--text-muted)] px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)] animate-pulse" />
             API Online
+          </span>
+          <span
+            className="w-8 h-8 rounded-full bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-xs font-bold text-[var(--accent)]"
+            title={user?.username}
+          >
+            {(user?.username || '?').charAt(0).toUpperCase()}
           </span>
         </div>
       </div>
     </header>
+  )
+}
+
+const AppLayout = () => {
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  return (
+    <div className="min-h-screen bg-[var(--bg)]">
+      <TopBar onToggleSidebar={() => setSidebarOpen((v) => !v)} sidebarOpen={sidebarOpen} />
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <main className="app-main">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 lg:py-8 max-w-[1600px] mx-auto">
+          <Outlet />
+        </div>
+      </main>
+    </div>
   )
 }
 
@@ -169,22 +293,10 @@ export default function App() {
               <Route path="/refund" element={<Refund />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/team" element={<Team />} />
-              <Route path="/404" element={<NotFound />} />
+              <Route path="/404" element={<NotFound standalone />} />
 
               {/* Protected routes */}
-              <Route
-                element={
-                  <Private>
-                    <TopBar />
-                    <div className="flex h-[calc(100vh-rem(56px))]">
-                      <Sidebar />
-                      <main className="flex-1 overflow-y-auto p-6 lg:p-8">
-                        <Outlet />
-                      </main>
-                    </div>
-                  </Private>
-                }
-              >
+              <Route element={<Private><AppLayout /></Private>}>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/cases" element={<Cases />} />
