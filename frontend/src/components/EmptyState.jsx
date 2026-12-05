@@ -16,7 +16,7 @@ export default function EmptyState({ type = 'default', title, subtitle, action, 
 
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center">
-      <div className="w-16 h-16 mb-4 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center border border-[var(--border)]/50">
+      <div className="w-16 h-16 mb-4 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center border border-[var(--border)]">
         <Icon className="w-7 h-7 text-[var(--text-muted)]" />
       </div>
       <h3 className="text-lg font-semibold text-[var(--text-primary)]">{title || 'No data available'}</h3>

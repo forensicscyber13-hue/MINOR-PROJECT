@@ -28,7 +28,11 @@ class User(Base):
     evidence_items = relationship("Evidence", back_populates="upload_user")
     audit_logs = relationship("AuditLog", back_populates="user")
     api_keys = relationship("UserAPIKey", back_populates="user")
-    data_deletion_requests = relationship("DataDeletionRequest", back_populates="user")
+    data_deletion_requests = relationship(
+        "DataDeletionRequest",
+        back_populates="user",
+        foreign_keys="DataDeletionRequest.user_id",
+    )
     preferences = relationship("UserPreferences", back_populates="user", uselist=False)
 
 

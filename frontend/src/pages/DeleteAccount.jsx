@@ -51,8 +51,7 @@ export default function DeleteAccount() {
           </div>
         </div>
       </div>
-    </div>
-  )
+    )
   }
 
   return (
@@ -69,7 +68,7 @@ export default function DeleteAccount() {
         <div className="rounded-2xl bg-[var(--card-bg)] p-8 shadow-2xl border border-[var(--border)]">
           <h2 className="mb-6 text-lg font-semibold text-[var(--text-primary)]">Permanently delete your account</h2>
 
-          <div className="rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/40 p-4 mb-6">
+          <div className="rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)] p-4 mb-6">
             <p className="text-sm text-[var(--text-secondary)]">
               <strong>This action cannot be undone.</strong> Your account will be deactivated and your personal data anonymized. Evidence files will be retained per applicable retention laws.
             </p>

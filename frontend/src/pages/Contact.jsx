@@ -84,12 +84,12 @@ export default function Contact() {
           <div className="rounded-2xl bg-[var(--card-bg)] p-8 shadow-2xl border border-[var(--border)]">
             <h2 className="text-lg font-bold text-[var(--text-primary)] mb-6">Send us a message</h2>
             {status === 'success' && (
-              <div className="mb-6 rounded-lg bg-[var(--success-soft)] border border-[var(--success)]/40 p-4 text-xs text-[var(--success)]">
+              <div className="mb-6 rounded-lg bg-[var(--success-soft)] border border-[var(--success)] p-4 text-xs text-[var(--success)]">
                 Message sent successfully. We'll get back to you soon.
               </div>
             )}
             {status === 'error' && (
-              <div className="mb-6 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/40 p-4 text-xs text-[var(--danger)]">
+              <div className="mb-6 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)] p-4 text-xs text-[var(--danger)]">
                 Failed to send message. Please try again.
               </div>
             )}

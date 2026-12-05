@@ -43,13 +43,13 @@ export default function Register() {
           <h2 className="mb-6 text-lg font-semibold text-[var(--text-primary)]">Create Account</h2>
 
           {error && (
-            <div className="mb-6 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/40 p-4 text-xs text-[var(--danger)]">
+            <div className="mb-6 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)] p-4 text-xs text-[var(--danger)]">
               <AlertTriangle className="w-3 h-3 mr-2 mt-0.5" />
               {error}
             </div>
           )}
           {success && (
-            <div className="mb-6 rounded-lg bg-[var(--success-soft)] border border-[var(--success)]/40 p-4 text-xs text-[var(--success)]">
+            <div className="mb-6 rounded-lg bg-[var(--success-soft)] border border-[var(--success)] p-4 text-xs text-[var(--success)]">
               {success}
             </div>
           )}

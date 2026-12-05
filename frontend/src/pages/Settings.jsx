@@ -3,14 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme, THEMES } from '../context/ThemeContext'
 import { usersAPI } from '../services/api'
-import { Settings, Shield, Key, FileText, Trash2, User, Lock, CheckCircle } from 'lucide-react'
+import { Settings as SettingsIcon, Shield, Key, FileText, Trash2, User, Lock, CheckCircle } from 'lucide-react'
 import EmptyState from '../components/EmptyState'
 import FormInput from '../components/FormInput'
 
 const SETTINGS_SECTIONS = [
   { id: 'profile', label: 'Profile', icon: User },
   { id: 'api-keys', label: 'API Keys', icon: Key },
-  { id: 'preferences', label: 'Preferences', icon: Settings },
+  { id: 'preferences', label: 'Preferences', icon: SettingsIcon },
   { id: 'data-deletion', label: 'Data & Privacy', icon: Shield },
 ]
 
@@ -45,7 +45,7 @@ export default function Settings() {
         </div>
       </nav>
 
-      <div className="flex flex-col lg:flex-row h-[calc(100vh-rem(56px))]">
+      <div className="flex flex-col lg:flex-row min-h-[calc(100vh-56px)]">
         {/* Sidebar */}
         <aside className="sidebar w-full lg:w-64 hidden lg:block">
           <div className="p-6 border-b border-[var(--border)]">
@@ -74,7 +74,7 @@ export default function Settings() {
 
         {/* Main content */}
         <main className="flex-1 overflow-y-auto p-6 lg:p-8">
-          {activeSection === 'profile' && <ProfileSection user={userData} />}
+          {activeSection === 'profile' && <ProfileSection user={userData} onUpdated={setUserData} />}
           {activeSection === 'api-keys' && <ApiKeysSection />}
           {activeSection === 'preferences' && <PreferencesSection theme={theme} setTheme={setTheme} />}
           {activeSection === 'data-deletion' && <DataDeletionSection user={user} />}
@@ -85,7 +85,7 @@ export default function Settings() {
 }
 
 // Profile Section
-function ProfileSection({ user }) {
+function ProfileSection({ user, onUpdated }) {
   const [form, setForm] = useState({ companyName: '', jobTitle: '', phone: '' })
   const [loading, setLoading] = useState(false)
   const [status, setStatus] = useState('')
@@ -110,7 +110,7 @@ function ProfileSection({ user }) {
         job_title: form.jobTitle || undefined,
         phone: form.phone || undefined,
       })
-      setUserData(res.data)
+      if (onUpdated) onUpdated(res.data)
       setStatus('Profile updated successfully.')
     } catch (err) {
       setStatus(err.response?.data?.detail || 'Failed to update profile.')
@@ -264,7 +264,7 @@ function ApiKeysSection() {
           <div className="card">
             <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-4">Create API Key</h3>
             {createdKey && (
-              <div className="mb-4 rounded-lg bg-[var(--success-soft)] border border-[var(--success)]/40 p-4">
+              <div className="mb-4 rounded-lg bg-[var(--success-soft)] border border-[var(--success)] p-4">
                 <p className="text-xs text-[var(--text-success)] font-mono mb-2 break-all">{createdKey.key}</p>
                 <p className="text-[var(--text-muted)] text-xs">Copy this key now. It won't be shown again.</p>
               </div>
@@ -298,7 +298,7 @@ function ApiKeysSection() {
             ) : (
               <div className="space-y-3">
                 {keys.map((k) => (
-                  <div key={k.id} className="p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border)]/50">
+                  <div key={k.id} className="p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border)]">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-xs font-medium text-[var(--text-primary)]">{k.name}</span>
                       <span className="text-[var(--text-muted)] text-[10px]">{k.is_active ? 'Active' : 'Inactive'}</span>
@@ -325,7 +325,7 @@ function ApiKeysSection() {
             <p className="text-xs text-[var(--text-muted)] leading-relaxed">
               API keys allow you to access the EvidenceFusion AI API programmatically. Store your key securely — it is shown only once.
             </p>
-            <div className="mt-4 p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border)]/50">
+            <div className="mt-4 p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border)]">
               <p className="text-[var(--text-muted)] text-[10px] uppercase tracking-wider mb-2">Security</p>
               <p className="text-[var(--text-secondary)] text-xs">
                 Never share your API key. If compromised, delete it immediately and create a new one.
@@ -384,7 +384,7 @@ function PreferencesSection({ theme, setTheme }) {
                   className={`flex items-center gap-2 p-3 rounded-lg border transition-all ${
                     form.theme === t.id
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                      : 'border-[var(--border)] hover:border-[var(--border)]/50'
+                      : 'border-[var(--border)] hover:border-[var(--border)]'
                   }`}
                 >
                   <span>{t.icon}</span>
@@ -431,6 +431,7 @@ function PreferencesSection({ theme, setTheme }) {
 
 // Data Deletion Section
 function DataDeletionSection({ user }) {
+  const navigate = useNavigate()
   return (
     <div className="space-y-6">
       <h2 className="text-lg font-bold text-[var(--text-primary)]">Data &amp; Privacy</h2>

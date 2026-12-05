@@ -58,7 +58,7 @@ export default function DataDeletion() {
         </p>
 
         <form onSubmit={handleRequest} className="space-y-4 mb-8">
-          <div className="rounded-lg bg-[var(--bg-elevated)] p-4 border border-[var(--border)]/50">
+          <div className="rounded-lg bg-[var(--bg-elevated)] p-4 border border-[var(--border)]">
             <p className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-3">Reason for deletion</p>
             <textarea
               value={reason}

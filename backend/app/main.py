@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import engine, Base, get_db
 from app import models
@@ -17,6 +18,46 @@ from app.auth import get_password_hash
 
 # Create database tables (dev). In production use Alembic migrations.
 Base.metadata.create_all(bind=engine)
+
+
+def _migrate_add_missing_columns() -> None:
+    """Add columns introduced after a table was first created.
+
+    SQLite's CREATE TABLE IF NOT EXISTS never alters an existing table, so a
+    schema change (e.g. adding users.is_verified) would otherwise crash the
+    app on an existing database file. Best-effort and idempotent.
+    """
+    try:
+        from sqlalchemy import inspect
+
+        metadata = models.Base.metadata
+        insp = inspect(engine)
+        for table in metadata.tables.values():
+            name = table.name
+            try:
+                existing = {c["name"] for c in insp.get_columns(name)}
+            except Exception:
+                continue
+            missing = [c for c in table.columns if c.name not in existing]
+            for col in missing:
+                col_type = col.type.compile(engine.dialect)
+                # SQLite cannot ALTER a column into NOT NULL without a usable
+                # literal default, and server defaults here are Python
+                # callables (lambdas) which are not valid SQL. Add the column
+                # as nullable; the ORM always writes a value on insert.
+                stmt = f'ALTER TABLE "{name}" ADD COLUMN "{col.name}" {col_type}'
+                try:
+                    with engine.begin() as conn:
+                        conn.execute(text(stmt))
+                    print(f"[migrate] added {name}.{col.name}")
+                except Exception as alter_exc:
+                    print(f"[migrate] {name}.{col.name} skipped: {alter_exc}")
+    except Exception as exc:  # pragma: no cover - defensive
+        print(f"[migrate] skipped: {exc}")
+
+
+_migrate_add_missing_columns()
+
 
 app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION)
 

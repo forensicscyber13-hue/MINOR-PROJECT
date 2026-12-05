@@ -45,7 +45,7 @@ export default function Login() {
           <h2 className="mb-6 text-lg font-semibold text-[var(--text-primary)]">Sign in to your account</h2>
 
           {error && (
-            <div className="mb-6 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/40 p-4 text-xs text-[var(--danger)]">
+            <div className="mb-6 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)] p-4 text-xs text-[var(--danger)]">
               <AlertTriangle className="w-3 h-3 mr-2 mt-0.5" />
               {error}
             </div>
@@ -93,7 +93,7 @@ export default function Login() {
             <a href="/register" className="text-[var(--accent)] hover:underline font-medium ml-1">Create an account</a>
           </p>
 
-          <div className="mt-6 border-t border-[var(--border)]/50 pt-6">
+          <div className="mt-6 border-t border-[var(--border)] pt-6">
             <p className="text-xs text-[var(--text-muted)] mb-3">Demo credentials</p>
             <div className="space-y-1 text-xs text-[var(--text-secondary)] font-mono">
               <div>admin / Admin@123 (admin)</div>

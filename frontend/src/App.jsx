@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { Shield, LogOut, User, LayoutDashboard, File, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin } from 'lucide-react'
+import { Shield, LogOut, User, LayoutDashboard, File, FileText, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
@@ -20,7 +20,7 @@ import EvidenceFusion from './pages/EvidenceFusion'
 import Investigation from './pages/Investigation'
 import Audit from './pages/Audit'
 import Onboarding from './pages/Onboarding'
-import Settings from './pages/Settings'
+import SettingsPage from './pages/Settings'
 import DeleteAccount from './pages/DeleteAccount'
 import DataDeletion from './pages/DataDeletion'
 import Privacy from './pages/Privacy'
@@ -74,6 +74,7 @@ const NavLink = ({ to, icon: Icon, label, active }) => {
 const Sidebar = () => {
   const { user, logout } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
   const active = (path) => location.pathname === path
 
   return (
@@ -93,7 +94,7 @@ const Sidebar = () => {
         <NavLink to="/threat-replay" icon={Activity} label="ThreatReplay" active={active('/threat-replay')} />
         <NavLink to="/evidence-fusion" icon={Network} label="EvidenceFusion" active={active('/evidence-fusion')} />
         <NavLink to="/investigation" icon={BarChart3} label="Investigation" active={active('/investigation')} />
-        <NavLink to="/audit" icon={Settings} label="Audit Log" active={active('/audit')} />
+        <NavLink to="/audit" icon={FileText} label="Audit Log" active={active('/audit')} />
         <NavLink to="/settings" icon={Settings} label="Settings" active={active('/settings')} />
       </nav>
       <div className="mt-auto p-4 border-t border-[var(--border)]">
@@ -193,7 +194,7 @@ export default function App() {
                 <Route path="/evidence-fusion" element={<EvidenceFusion />} />
                 <Route path="/investigation" element={<Investigation />} />
                 <Route path="/audit" element={<Audit />} />
-                <Route path="/settings" element={<Settings />} />
+                <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/delete-account" element={<DeleteAccount />} />
                 <Route path="/data-deletion" element={<DataDeletion />} />
                 <Route path="*" element={<NotFound />} />
