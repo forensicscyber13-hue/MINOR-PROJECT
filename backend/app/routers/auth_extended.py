@@ -1,6 +1,6 @@
 """Extended auth routes: password reset, email verification, change password."""
 import secrets
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
 from app.database import get_db

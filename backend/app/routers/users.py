@@ -1,6 +1,7 @@
 """User management routes: delete account, API keys, preferences, data deletion."""
 import secrets
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
+from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.database import get_db
