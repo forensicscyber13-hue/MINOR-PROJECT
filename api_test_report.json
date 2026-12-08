@@ -1,0 +1,215 @@
+{
+  "case_id": 3,
+  "results": [
+    {
+      "file": "FC-2026-001_homicide-of-a-night-shift-supervisor-at-a-riverside-warehouse.docx",
+      "evidence_id": 2,
+      "status": "PASS",
+      "problems": [],
+      "case_id": "FC-2026-001",
+      "title": "Homicide of a Night-Shift Supervisor at a Riverside Warehouse",
+      "category": "Murder Investigation",
+      "chars": 11222,
+      "sections": 13,
+      "evidence_items": 8,
+      "findings": 7,
+      "graph": {
+        "nodes": 27,
+        "edges": 27,
+        "evidence": 8,
+        "findings": 7,
+        "techniques": 11
+      },
+      "extractor": "openxml-wordprocessingml"
+    },
+    {
+      "file": "FC-2026-002_ransomware-infiltration-of-a-regional-hospital-network.docx",
+      "evidence_id": 3,
+      "status": "PASS",
+      "problems": [],
+      "case_id": "FC-2026-002",
+      "title": "Ransomware Infiltration of a Regional Hospital Network",
+      "category": "Cybercrime and Digital Evidence",
+      "chars": 9886,
+      "sections": 13,
+      "evidence_items": 9,
+      "findings": 7,
+      "graph": {
+        "nodes": 26,
+        "edges": 25,
+        "evidence": 9,
+        "findings": 7,
+        "techniques": 9
+      },
+      "extractor": "openxml-wordprocessingml"
+    },
+    {
+      "file": "FC-2026-003_deleted-message-recovery-in-an-extortion-investigation.docx",
+      "evidence_id": 4,
+      "status": "PASS",
+      "problems": [],
+      "case_id": "FC-2026-003",
+      "title": "Deleted Message Recovery in an Extortion Investigation",
+      "category": "Mobile Phone Forensic Investigation",
+      "chars": 9621,
+      "sections": 13,
+      "evidence_items": 8,
+      "findings": 7,
+      "graph": {
+        "nodes": 24,
+        "edges": 24,
+        "evidence": 8,
+        "findings": 7,
+        "techniques": 8
+      },
+      "extractor": "openxml-wordprocessingml"
+    },
+    {
+      "file": "FC-2026-004_embezzlement-through-fictitious-vendor-accounts.docx",
+      "evidence_id": 5,
+      "status": "PASS",
+      "problems": [],
+      "case_id": "FC-2026-004",
+      "title": "Embezzlement Through Fictitious Vendor Accounts",
+      "category": "Financial Fraud Investigation",
+      "chars": 9765,
+      "sections": 13,
+      "evidence_items": 9,
+      "findings": 7,
+      "graph": {
+        "nodes": 25,
+        "edges": 24,
+        "evidence": 9,
+        "findings": 7,
+        "techniques": 8
+      },
+      "extractor": "openxml-wordprocessingml"
+    },
+    {
+      "file": "FC-2026-005_latent-fingerprint-identification-on-a-safe-burglary.docx",
+      "evidence_id": 6,
+      "status": "PASS",
+      "problems": [],
+      "case_id": "FC-2026-005",
+      "title": "Latent Fingerprint Identification on a Safe Burglary",
+      "category": "Fingerprint Identification",
+      "chars": 9853,
+      "sections": 13,
+      "evidence_items": 9,
+      "findings": 9,
+      "graph": {
+        "nodes": 27,
+        "edges": 29,
+        "evidence": 9,
+        "findings": 9,
+        "techniques": 8
+      },
+      "extractor": "openxml-wordprocessingml"
+    },
+    {
+      "file": "FC-2026-006_blunt-force-trauma-reconstruction-in-a-domestic-homicide.docx",
+      "evidence_id": 7,
+      "status": "PASS",
+      "problems": [],
+      "case_id": "FC-2026-006",
+      "title": "Blunt-Force Trauma Reconstruction in a Domestic Homicide",
+      "category": "Bloodstain Pattern Analysis",
+      "chars": 10500,
+      "sections": 13,
+      "evidence_items": 8,
+      "findings": 8,
+      "graph": {
+        "nodes": 25,
+        "edges": 25,
+        "evidence": 8,
+        "findings": 8,
+        "techniques": 8
+      },
+      "extractor": "openxml-wordprocessingml"
+    },
+    {
+      "file": "FC-2026-007_forged-land-title-deeds-in-a-property-fraud-ring.docx",
+      "evidence_id": 8,
+      "status": "PASS",
+      "problems": [],
+      "case_id": "FC-2026-007",
+      "title": "Forged Land-Title Deeds in a Property Fraud Ring",
+      "category": "Document Forgery",
+      "chars": 10431,
+      "sections": 13,
+      "evidence_items": 9,
+      "findings": 7,
+      "graph": {
+        "nodes": 25,
+        "edges": 28,
+        "evidence": 9,
+        "findings": 7,
+        "techniques": 8
+      },
+      "extractor": "openxml-wordprocessingml"
+    },
+    {
+      "file": "FC-2026-008_clandestine-synthesis-laboratory-in-an-abandoned-farmhouse.docx",
+      "evidence_id": 9,
+      "status": "PASS",
+      "problems": [],
+      "case_id": "FC-2026-008",
+      "title": "Clandestine Synthesis Laboratory in an Abandoned Farmhouse",
+      "category": "Drug and Chemical Analysis",
+      "chars": 9913,
+      "sections": 13,
+      "evidence_items": 9,
+      "findings": 8,
+      "graph": {
+        "nodes": 26,
+        "edges": 29,
+        "evidence": 9,
+        "findings": 8,
+        "techniques": 8
+      },
+      "extractor": "openxml-wordprocessingml"
+    },
+    {
+      "file": "FC-2026-009_sexual-assault-forensic-medical-kit-examination.docx",
+      "evidence_id": 10,
+      "status": "PASS",
+      "problems": [],
+      "case_id": "FC-2026-009",
+      "title": "Sexual Assault Forensic Medical Kit Examination",
+      "category": "Sexual Assault Evidence Examination",
+      "chars": 10994,
+      "sections": 13,
+      "evidence_items": 7,
+      "findings": 8,
+      "graph": {
+        "nodes": 23,
+        "edges": 23,
+        "evidence": 7,
+        "findings": 8,
+        "techniques": 7
+      },
+      "extractor": "openxml-wordprocessingml"
+    },
+    {
+      "file": "FC-2026-010_fatal-two-vehicle-collision-at-a-rural-intersection.docx",
+      "evidence_id": 11,
+      "status": "PASS",
+      "problems": [],
+      "case_id": "FC-2026-010",
+      "title": "Fatal Two-Vehicle Collision at a Rural Intersection",
+      "category": "Road Accident and Forensic Reconstruction",
+      "chars": 11849,
+      "sections": 13,
+      "evidence_items": 9,
+      "findings": 9,
+      "graph": {
+        "nodes": 27,
+        "edges": 30,
+        "evidence": 9,
+        "findings": 9,
+        "techniques": 8
+      },
+      "extractor": "openxml-wordprocessingml"
+    }
+  ]
+}

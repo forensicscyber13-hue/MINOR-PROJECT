@@ -7,7 +7,7 @@ from app.database import get_db
 from app import models, schemas
 from app.services import evidence_service
 from app.deps import get_current_user
-from app.utils import file_handler
+from app.utils import file_handler, doc_text
 from app.config import settings
 
 router = APIRouter(prefix="/evidence", tags=["evidence"])
@@ -92,3 +92,58 @@ def list_correlations(case_id: int, db: Session = Depends(get_db),
         .order_by(models.Correlation.id)
         .all()
     )
+
+
+@router.get("/{evidence_id}/content")
+def read_evidence_content(
+    evidence_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Extract and structure the contents of one exhibit.
+
+    The stored file is opened read-only; the exhibit itself is never modified.
+    Returns the extracted text, the parsed forensic case study (when the
+    document follows that structure) and a relationship graph derived from it.
+    """
+    ev = evidence_service.get_evidence(db, evidence_id)
+    if not ev:
+        raise HTTPException(status_code=404, detail="Evidence not found")
+
+    case = evidence_service.get_case(db, ev.case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+    if current_user.role != "admin" and case.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized for this evidence")
+
+    path = ev.storage_path or ""
+    if not os.path.isfile(path):
+        # Fall back to the conventional evidence root layout.
+        candidate = os.path.join(settings.EVIDENCE_ROOT, str(ev.case_id), ev.stored_filename)
+        if os.path.isfile(candidate):
+            path = candidate
+        else:
+            raise HTTPException(
+                status_code=410,
+                detail=(
+                    "The stored working copy is no longer present in evidence "
+                    "storage. The record and its hashes remain available."
+                ),
+            )
+
+    result = doc_text.analyse(path)
+
+    return {
+        "evidence_id": ev.id,
+        "case_id": ev.case_id,
+        "original_filename": ev.original_filename,
+        "stored_filename": ev.stored_filename,
+        "file_size": ev.file_size,
+        "mime_type": ev.mime_type,
+        "sha256": ev.sha256,
+        "sha512": ev.sha512,
+        "uploaded_at": ev.uploaded_at.isoformat() if ev.uploaded_at else None,
+        "case_number": case.case_number,
+        "case_title": case.title,
+        **result,
+    }

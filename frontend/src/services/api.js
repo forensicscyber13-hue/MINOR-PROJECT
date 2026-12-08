@@ -92,6 +92,8 @@ export const evidenceAPI = {
   },
   correlate: (caseId) => api.post(`/evidence/${caseId}/correlate`),
   correlations: (caseId) => api.get(`/evidence/${caseId}/correlations`),
+  // Reads one exhibit: extracted text, parsed case study and derived graph.
+  content: (evidenceId) => api.get(`/evidence/${evidenceId}/content`),
 }
 
 export const antiTraceAPI = {

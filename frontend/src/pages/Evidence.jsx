@@ -12,6 +12,7 @@ import {
   Inbox,
 } from 'lucide-react'
 import { evidenceAPI, casesAPI } from '../services/api'
+import DocumentViewer from '../components/DocumentViewer'
 
 const formatSize = (bytes) => {
   const n = Number(bytes) || 0
@@ -68,6 +69,7 @@ export default function Evidence() {
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [viewing, setViewing] = useState(null)
   const inputRef = useRef(null)
   const dragDepth = useRef(0)
 
@@ -327,6 +329,20 @@ export default function Evidence() {
                 Computes SHA-256 + SHA-512 on ingest. The source file is never
                 altered — only a working copy is stored.
               </p>
+
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                  Case study documents
+                </p>
+                <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                  Upload a forensic case-study <span className="font-mono">.docx</span>,{' '}
+                  <span className="font-mono">.pdf</span> or{' '}
+                  <span className="font-mono">.txt</span> file and press{' '}
+                  <span className="text-[var(--text-secondary)]">View</span> to read its
+                  structured sections, forensic findings, conclusion and a relationship
+                  graph derived from the document itself.
+                </p>
+              </div>
             </form>
           </div>
         </div>
@@ -340,8 +356,10 @@ export default function Evidence() {
                   Evidence Items
                 </h3>
                 <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                  {evidence.length} item{evidence.length === 1 ? '' : 's'} ·{' '}
-                  integrity verified at ingest
+                  {evidence.length} item{evidence.length === 1 ? '' : 's'} · integrity
+                  verified at ingest ·{' '}
+                  <span className="text-[var(--text-secondary)]">View</span> opens the
+                  extracted contents
                 </p>
               </div>
               <button onClick={load} className="btn-outline text-xs py-2" disabled={loading}>
@@ -405,7 +423,14 @@ export default function Evidence() {
                           <span className="badge badge-valid">Verified</span>
                         </td>
                         <td className="table-cell">
-                          <button className="btn-outline text-xs py-1.5">View</button>
+                          <button
+                            type="button"
+                            onClick={() => setViewing(e)}
+                            className="btn-outline text-xs py-1.5"
+                            aria-label={`Open contents of ${e.original_filename}`}
+                          >
+                            View
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -416,6 +441,14 @@ export default function Evidence() {
           </div>
         </div>
       </div>
+
+      {viewing && (
+        <DocumentViewer
+          evidenceId={viewing.id}
+          filename={viewing.original_filename}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </div>
   )
 }
