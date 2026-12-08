@@ -5,6 +5,7 @@ import { useAuth } from './context/AuthContext'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
 import CookieConsent from './components/CookieConsent'
+import ThemeSwitcher from './components/ThemeSwitcher'
 
 // Pages
 import Login from './pages/Login'
@@ -242,11 +243,12 @@ const TopBar = ({ onToggleSidebar, sidebarOpen }) => {
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <span className="hidden sm:flex items-center gap-1.5 text-xs text-[var(--text-muted)] px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)]">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)] animate-pulse" />
             API Online
           </span>
+          <ThemeSwitcher />
           <span
             className="w-8 h-8 rounded-full bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-xs font-bold text-[var(--accent)]"
             title={user?.username}
