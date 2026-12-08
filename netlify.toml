@@ -19,7 +19,12 @@
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "18"
+  NODE_VERSION = "20"
+  # VITE_API_BASE_URL is baked into the frontend at build time (it is a PUBLIC
+  # url, not a secret). Netlify's secret scanner sees the env var declared AND
+  # its value inside dist/assets/*.js, and fails the build as a false positive.
+  # Tell the scanner to skip this key by name so real secrets are still caught.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_API_BASE_URL"
   # VITE_API_BASE_URL is baked into the frontend at build time.
   # Must match the public backend URL. Netlify UI env vars override this file,
   # so set the same value in Site settings -> Environment variables too.
