@@ -59,7 +59,7 @@ export default function Onboarding() {
               {current.icon && <current.icon className="w-5 h-5 text-[var(--accent)]" />}
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[var(--text-primary)]">{current.title}</h2>
+              <h1 className="text-lg font-bold text-[var(--text-primary)]">{current.title}</h1>
               <p className="text-xs text-[var(--text-muted)]">{current.desc}</p>
             </div>
           </div>

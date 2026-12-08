@@ -265,9 +265,15 @@ const AppLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   return (
     <div className="min-h-screen bg-[var(--bg)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[var(--accent)] focus:text-[var(--bg)] focus:text-sm focus:font-semibold"
+      >
+        Skip to main content
+      </a>
       <TopBar onToggleSidebar={() => setSidebarOpen((v) => !v)} sidebarOpen={sidebarOpen} />
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <main className="app-main">
+      <main id="main-content" className="app-main" tabIndex={-1}>
         <div className="px-4 sm:px-6 lg:px-8 py-6 lg:py-8 max-w-[1600px] mx-auto">
           <Outlet />
         </div>

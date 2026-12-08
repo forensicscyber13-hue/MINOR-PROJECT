@@ -38,7 +38,7 @@ export default function DeleteAccount() {
             <div className="w-16 h-16 rounded-full bg-[var(--success-soft)] flex items-center justify-center mx-auto mb-4">
               <ShieldCheck className="w-8 h-8 text-[var(--success)]" />
             </div>
-            <h2 className="text-lg font-bold text-[var(--text-primary)]">Account Deleted</h2>
+            <h1 className="text-lg font-bold text-[var(--text-primary)]">Account Deleted</h1>
             <p className="text-[var(--text-muted)] mt-2">
               Your account has been deleted and your data anonymized.
             </p>
@@ -66,7 +66,7 @@ export default function DeleteAccount() {
         </div>
 
         <div className="rounded-2xl bg-[var(--card-bg)] p-8 shadow-2xl border border-[var(--border)]">
-          <h2 className="mb-6 text-lg font-semibold text-[var(--text-primary)]">Permanently delete your account</h2>
+          <h1 className="mb-6 text-lg font-semibold text-[var(--text-primary)]">Permanently delete your account</h1>
 
           <div className="rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)] p-4 mb-6">
             <p className="text-sm text-[var(--text-secondary)]">

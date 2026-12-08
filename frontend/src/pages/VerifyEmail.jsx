@@ -55,7 +55,7 @@ export default function VerifyEmail() {
               <div className="w-12 h-12 rounded-full bg-[var(--success-soft)] flex items-center justify-center mx-auto mb-4">
                 <CheckCircle className="w-6 h-6 text-[var(--success)]" />
               </div>
-              <h2 className="text-lg font-bold text-[var(--text-primary)]">Email Verified</h2>
+              <h1 className="text-lg font-bold text-[var(--text-primary)]">Email Verified</h1>
               <p className="text-[var(--text-muted)] mt-2">{message}</p>
               <button onClick={() => navigate('/login')} className="mt-6 btn-primary w-full">
                 Go to Sign In
@@ -67,7 +67,7 @@ export default function VerifyEmail() {
               <div className="w-12 h-12 rounded-full bg-[var(--danger-soft)] flex items-center justify-center mx-auto mb-4">
                 <AlertTriangle className="w-6 h-6 text-[var(--danger)]" />
               </div>
-              <h2 className="text-lg font-bold text-[var(--text-primary)]">Verification Failed</h2>
+              <h1 className="text-lg font-bold text-[var(--text-primary)]">Verification Failed</h1>
               <p className="text-[var(--text-muted)] mt-2">{message}</p>
               <div className="mt-6 flex gap-2">
                 <button onClick={resend} className="flex-1 btn-outline">Request New Link</button>

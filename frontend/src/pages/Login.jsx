@@ -61,7 +61,7 @@ export default function Login() {
         </div>
 
         <div className="rounded-2xl bg-[var(--card-bg)] p-8 shadow-2xl border border-[var(--border)]">
-          <h2 className="mb-6 text-lg font-semibold text-[var(--text-primary)]">Sign in to your account</h2>
+          <h1 className="mb-6 text-lg font-semibold text-[var(--text-primary)]">Sign in to your account</h1>
 
           {error && (
             <div className="mb-6 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)] p-4 text-xs text-[var(--danger)]">
