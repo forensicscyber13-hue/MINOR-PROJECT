@@ -61,8 +61,13 @@ backend/*.err
 # Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/dist-test/
 frontend/.vite/
 frontend/.env.local
+
+# Local tooling / scratch (not part of delivery)
+_logo_candidates/
+_smoke/node_modules/
 
 # OS
 .DS_Store

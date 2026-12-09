@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Shield, Mail, Lock, AlertTriangle } from 'lucide-react'
+import { Mail, Lock, AlertTriangle } from 'lucide-react'
 import { authAPI } from '../services/api'
 import FormInput from '../components/FormInput'
 
@@ -31,7 +31,7 @@ export default function Register() {
       <div className="w-full max-w-md">
         <div className="mb-8">
           <div className="flex items-center gap-2 mb-3">
-            <Shield className="w-7 h-7 text-[var(--accent)]" />
+            <img src="/logo-mark.png" alt="" className="w-8 h-8 object-contain" />
             <span className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
               EvidenceFusion<span className="text-[var(--accent)]">AI</span>
             </span>

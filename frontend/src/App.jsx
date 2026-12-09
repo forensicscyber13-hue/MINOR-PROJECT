@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { Shield, LogOut, User, LayoutDashboard, File, FileText, ClipboardList, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin } from 'lucide-react'
+import { LogOut, User, LayoutDashboard, File, FileText, ClipboardList, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
@@ -128,8 +128,8 @@ const Sidebar = ({ open, onClose }) => {
       >
         <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-9 h-9 rounded-lg bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center shrink-0">
-              <Shield className="w-5 h-5 text-[var(--accent)]" />
+            <span className="w-9 h-9 rounded-lg bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/logo-mark.png" alt="" className="w-7 h-7 object-contain" />
             </span>
             <div className="min-w-0">
               <div className="font-bold text-[15px] leading-tight tracking-tight truncate">
@@ -237,7 +237,7 @@ const TopBar = ({ onToggleSidebar, sidebarOpen }) => {
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2 min-w-0">
-            <Shield className="w-5 h-5 text-[var(--accent)] shrink-0 hidden sm:block" />
+            <img src="/logo-mark.png" alt="" className="w-5 h-5 shrink-0 hidden sm:block object-contain" />
             <span className="font-semibold text-[var(--text-secondary)] truncate">
               {title}
             </span>
