@@ -1,16 +1,16 @@
-"""Prepare app logos from the pastel 'Evidence Fusion AI' source image.
+"""Prepare app logos from the blue-atom 'Evidence Fusion AI' source image.
 
-- logo.png      : full logo, white background made transparent, trimmed
-- logo-mark.png : square emblem (folder + fingerprint + magnifier) for favicon/topbar
+- logo.png      : full logo (emblem + wordmark), white bg -> transparent, trimmed
+- logo-mark.png : square atom emblem only (for favicon / sidebar / topbar)
 """
 from pathlib import Path
 
-from PIL import Image, ImageChops
+from PIL import Image
 
-SRC = Path(r"C:\Users\ABHISHEK\Downloads\Evidence Fusion AI Forensic Logo.png")
+SRC = Path(r"C:\Users\ABHISHEK\Desktop\MINOR_PROJECT\_logo_candidates\latest_1796990428225_0.jpg")
 PUB = Path(r"C:\Users\ABHISHEK\Desktop\MINOR_PROJECT\frontend\public")
 
-WHITE_THRESHOLD = 245  # pixels >= this in all channels become transparent
+WHITE_THRESHOLD = 245
 
 
 def white_to_transparent(im: Image.Image) -> Image.Image:
@@ -23,7 +23,6 @@ def white_to_transparent(im: Image.Image) -> Image.Image:
             if r >= WHITE_THRESHOLD and g >= WHITE_THRESHOLD and b >= WHITE_THRESHOLD:
                 px[x, y] = (r, g, b, 0)
             elif r > 235 and g > 235 and b > 235:
-                # soft edge: partial alpha for near-white
                 fade = min(r, g, b) - WHITE_THRESHOLD
                 px[x, y] = (r, g, b, max(0, 255 - fade * 25))
     return im
@@ -40,14 +39,51 @@ def trim(im: Image.Image, pad: int = 8) -> Image.Image:
     return im.crop((left, top, right, bottom))
 
 
+def content_rows(im: Image.Image) -> list:
+    """Rows (y) that contain any non-white pixel."""
+    rgb = im.convert("RGB")
+    w, h = rgb.size
+    px = rgb.load()
+    rows = []
+    for y in range(h):
+        for x in range(0, w, 3):
+            r, g, b = px[x, y]
+            if r < WHITE_THRESHOLD or g < WHITE_THRESHOLD or b < WHITE_THRESHOLD:
+                rows.append(y)
+                break
+    return rows
+
+
 def main() -> None:
     src = Image.open(SRC).convert("RGB")
     print(f"source: {src.size}")
 
+    # --- find gap between atom emblem and wordmark ---
+    rows = content_rows(src)
+    if not rows:
+        raise SystemExit("no content found")
+    first = rows[0]
+    rowset = set(rows)
+    # walk down from first content row; first long empty run = gap before text
+    y = first
+    gap_start = None
+    run = 0
+    while y < src.size[1]:
+        if y in rowset:
+            run = 0
+        else:
+            run += 1
+            if run >= 15:  # 15 consecutive empty rows = real gap
+                gap_start = y - run + 1
+                break
+        y += 1
+    if gap_start is None:
+        gap_start = src.size[1]
+    print(f"content rows {first}..{rows[-1]}, emblem gap at {gap_start}")
+
     # --- full logo ---
     full = white_to_transparent(src)
     full = trim(full)
-    # cap width at 1200 for reasonable file size
     if full.size[0] > 1200:
         ratio = 1200 / full.size[0]
         full = full.resize((1200, int(full.size[1] * ratio)), Image.LANCZOS)
@@ -55,19 +91,12 @@ def main() -> None:
     full.save(out_full, "PNG", optimize=True)
     print(f"logo.png: {full.size} -> {out_full} ({out_full.stat().st_size} bytes)")
 
-    # --- square emblem: crop the top graphic (folder + fingerprint + magnifier) ---
-    # in the 1536x1024 source the graphic sits roughly x 290..1240, y 100..590
-    w0, h0 = src.size
-    gx1, gy1 = int(w0 * 0.185), int(h0 * 0.08)
-    gx2, gy2 = int(w0 * 0.81), int(h0 * 0.58)
-    graphic = src.crop((gx1, gy1, gx2, gy2))
-    graphic = white_to_transparent(graphic)
-    graphic = trim(graphic, pad=4)
-
-    # square canvas with equal padding
-    side = max(graphic.size)
+    # --- square emblem: only the atom (above the gap) ---
+    emblem_src = white_to_transparent(src.crop((0, 0, src.size[0], gap_start)))
+    emblem = trim(emblem_src, pad=4)
+    side = max(emblem.size)
     canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    canvas.paste(graphic, ((side - graphic.size[0]) // 2, (side - graphic.size[1]) // 2), graphic)
+    canvas.paste(emblem, ((side - emblem.size[0]) // 2, (side - emblem.size[1]) // 2), emblem)
     canvas = canvas.resize((512, 512), Image.LANCZOS)
     out_mark = PUB / "logo-mark.png"
     canvas.save(out_mark, "PNG", optimize=True)

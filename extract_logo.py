@@ -1,33 +1,42 @@
-"""Print dimensions + hashes of all logo candidates to identify each precisely."""
-import hashlib
+"""Extract the newest user-pasted image from the OpenCode DB."""
+import base64
+import json
+import sqlite3
+import time
 from pathlib import Path
 
-from PIL import Image
+DB = Path(r"C:\Users\ABHISHEK\.local\share\opencode\opencode.db")
+OUT = Path(r"C:\Users\ABHISHEK\Desktop\MINOR_PROJECT\_logo_candidates")
+OUT.mkdir(exist_ok=True)
 
-files = [
-    Path(r"C:\Users\ABHISHEK\Downloads\Evidence Fusion AI Forensic Logo.png"),
-    Path(r"C:\Users\ABHISHEK\Desktop\MINOR_PROJECT\_logo_candidates\1796788186191_user_2eda69271c.jpg"),
-    Path(r"C:\Users\ABHISHEK\Desktop\MINOR_PROJECT\frontend\public\logo.png"),
-    Path(r"C:\Users\ABHISHEK\Desktop\MINOR_PROJECT\frontend\public\logo-mark.png"),
-]
-cand = Path(r"C:\Users\ABHISHEK\Desktop\MINOR_PROJECT\_logo_candidates")
-files += sorted(cand.glob("*"))
-
-for f in files:
-    if not f.exists():
-        print(f"MISSING {f}")
-        continue
-    data = f.read_bytes()
-    h = hashlib.sha1(data).hexdigest()[:12]
+db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+cur = db.cursor()
+cutoff = int(time.time() * 1000) - 48 * 3600 * 1000
+cur.execute(
+    "SELECT id, type, time_created, data FROM session_message "
+    "WHERE time_created > ? AND data LIKE '%\"files\"%' ORDER BY time_created DESC",
+    (cutoff,),
+)
+rows = cur.fetchall()
+print(f"messages with files in last 48h: {len(rows)}")
+for mid, typ, tc, data in rows:
     try:
-        im = Image.open(f)
-        dims = f"{im.size[0]}x{im.size[1]} {im.mode}"
-        # aspect ratio + average colour of a few sample points to distinguish
-        px = im.convert("RGB")
-        w, h2 = px.size
-        samples = [px.getpixel((x, y)) for x, y in
-                   [(w // 2, h2 // 4), (w // 2, h2 // 2), (w // 4, h2 // 2), (3 * w // 4, h2 // 2)]]
-    except Exception as exc:
-        dims = f"ERR {exc}"
-        samples = []
-    print(f"{f.name:55} {len(data):>8}B sha1={h} {dims} samples={samples}")
+        obj = json.loads(data)
+    except Exception:
+        continue
+    text = (obj.get("text") or "").replace("\n", " ")[:60]
+    for i, f in enumerate(obj.get("files") or []):
+        if not isinstance(f, dict) or not f.get("data"):
+            continue
+        b64 = f["data"]
+        if b64.startswith("data:"):
+            b64 = b64.split(",", 1)[1]
+        try:
+            raw = base64.b64decode(b64)
+        except Exception:
+            continue
+        mime = f.get("mime", "image/png")
+        ext = (mime.split("/")[-1] or "png").split("+")[0].replace("jpeg", "jpg")
+        out = OUT / f"latest_{tc}_{i}.{ext}"
+        out.write_bytes(raw)
+        print(f"SAVED {out.name} {len(raw)}B type={typ} text={text!r}")
