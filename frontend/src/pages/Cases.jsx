@@ -13,6 +13,7 @@ import {
   FileText,
 } from 'lucide-react'
 import { casesAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 
 const EMPTY_FORM = { case_number: '', title: '', description: '' }
 
@@ -37,7 +38,7 @@ export default function Cases() {
       setError('')
     } catch (e) {
       setError(
-        e.response?.data?.detail || 'Could not load cases. Check your connection and try again.'
+        errorMessage(e, 'Could not load cases. Check your connection and try again.')
       )
     } finally {
       setLoading(false)

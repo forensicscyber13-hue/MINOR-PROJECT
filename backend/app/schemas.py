@@ -1,13 +1,31 @@
-from pydantic import BaseModel, EmailStr, Field
+import re
 from datetime import datetime
-from typing import Optional, List, Dict, Any
+from typing import Annotated, Optional, List, Dict, Any
+
+from pydantic import AfterValidator, BaseModel, Field
+
+
+def _validate_email(value: str) -> str:
+    """Like EmailStr, but also accepts internal / reserved domains.
+
+    The seeded demo account is admin@evidencefusion.local — pydantic's
+    EmailStr (email-validator) rejects `.local` as a special-use name,
+    which made the password-reset form 422 for the app's own account.
+    """
+    value = (value or "").strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[A-Za-z0-9-]{2,}", value):
+        raise ValueError("value is not a valid email address")
+    return value
+
+
+LocalEmail = Annotated[str, AfterValidator(_validate_email)]
 
 
 # ---- Auth ----
 
 
 class UserCreate(BaseModel):
-    email: EmailStr
+    email: LocalEmail
     username: str = Field(min_length=3, max_length=100)
     password: str = Field(min_length=8, max_length=128)
 
@@ -41,7 +59,7 @@ class Token(BaseModel):
 
 
 class PasswordResetRequest(BaseModel):
-    email: EmailStr
+    email: LocalEmail
 
 
 class PasswordResetConfirm(BaseModel):
@@ -57,7 +75,7 @@ class EmailVerify(BaseModel):
 
 
 class ResendVerification(BaseModel):
-    email: EmailStr
+    email: LocalEmail
 
 
 # ---- Case ----
@@ -234,6 +252,7 @@ class APIKeyOut(BaseModel):
 
 class APIKeyResponse(BaseModel):
     """Returned only once on creation - contains the full key"""
+    id: int
     key: str
     key_prefix: str
     name: str

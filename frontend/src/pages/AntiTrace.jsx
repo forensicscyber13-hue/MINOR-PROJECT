@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ShieldAlert, FolderOpen, RefreshCw, AlertTriangle } from 'lucide-react'
 import { antiTraceAPI, casesAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 
 export default function AntiTrace() {
   const [cases, setCases] = useState([])
@@ -53,7 +54,7 @@ export default function AntiTrace() {
 
   useEffect(() => { verify(caseId) }, [caseId])
 
-  const errMessage = (e) => e.response?.data?.detail || 'Verification failed'
+  const errMessage = (e) => errorMessage(e, 'Verification failed')
   const noCases = !loading && cases.length === 0
 
   return (

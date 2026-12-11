@@ -12,6 +12,7 @@ import {
   Inbox,
 } from 'lucide-react'
 import { evidenceAPI, casesAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 import DocumentViewer from '../components/DocumentViewer'
 
 const formatSize = (bytes) => {
@@ -102,7 +103,7 @@ export default function Evidence() {
       setEvidence(Array.isArray(res.data) ? res.data : [])
       setError('')
     } catch (e) {
-      setError(e.response?.data?.detail || 'Failed to load evidence for this case.')
+      setError(errorMessage(e, 'Failed to load evidence for this case.'))
     } finally {
       setLoading(false)
     }

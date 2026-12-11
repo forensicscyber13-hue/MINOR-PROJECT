@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { AlertTriangle, FileText, Clock } from 'lucide-react'
 import { usersAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 import EmptyState from '../components/EmptyState'
 import { PageLoading } from '../components/Loading'
 
@@ -27,7 +28,7 @@ export default function DataDeletion() {
       setRequests([res.data, ...requests])
       setReason('')
     } catch (err) {
-      setError(err.response?.data?.detail || 'Failed to submit request.')
+      setError(errorMessage(err, 'Failed to submit request.'))
     } finally {
       setSubmitting(false)
     }

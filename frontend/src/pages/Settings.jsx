@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme, THEMES } from '../context/ThemeContext'
 import { usersAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 import { Settings as SettingsIcon, Shield, Key, FileText, Trash2, User, Lock, CheckCircle } from 'lucide-react'
 import EmptyState from '../components/EmptyState'
 import FormInput from '../components/FormInput'
@@ -105,7 +106,7 @@ function ProfileSection({ user, onUpdated }) {
       if (onUpdated) onUpdated(res.data)
       setStatus('Profile updated successfully.')
     } catch (err) {
-      setStatus(err.response?.data?.detail || 'Failed to update profile.')
+      setStatus(errorMessage(err, 'Failed to update profile.'))
     } finally {
       setLoading(false)
     }
@@ -227,10 +228,13 @@ function ApiKeysSection() {
     try {
       const res = await usersAPI.createApiKey({ name: newKeyName })
       setCreatedKey(res.data)
-      setKeys([...keys, { ...res.data, key_prefix: res.data.key_prefix }])
+      // Refetch so the row carries its id from APIKeyOut (the creation
+      // response historically had no id, which broke the delete button).
+      const list = await usersAPI.listApiKeys()
+      setKeys(Array.isArray(list.data) ? list.data : [])
       setNewKeyName('')
     } catch (err) {
-      setError(err.response?.data?.detail || 'Failed to create API key.')
+      setError(errorMessage(err, 'Failed to create API key.'))
     } finally {
       setLoading(false)
     }
@@ -242,7 +246,7 @@ function ApiKeysSection() {
       await usersAPI.deleteApiKey(id)
       setKeys(keys.filter((k) => k.id !== id))
     } catch (err) {
-      setError(err.response?.data?.detail || 'Failed to delete API key.')
+      setError(errorMessage(err, 'Failed to delete API key.'))
     }
   }
 
@@ -336,8 +340,25 @@ function PreferencesSection({ theme, setTheme }) {
   const [loading, setLoading] = useState(false)
   const [status, setStatus] = useState('')
 
+  // Load what is actually stored server-side so the toggle reflects reality
+  // (previously it was hardcoded to true and re-reset on every theme change).
   useEffect(() => {
-    setForm({ theme, language: 'en', emailNotifications: true })
+    let alive = true
+    usersAPI.getPreferences()
+      .then((res) => {
+        if (!alive || !res.data) return
+        setForm((f) => ({
+          ...f,
+          language: res.data.language || f.language,
+          emailNotifications: res.data.email_notifications !== false,
+        }))
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  useEffect(() => {
+    setForm((f) => ({ ...f, theme }))
   }, [theme])
 
   const handleSubmit = async (e) => {
@@ -345,11 +366,17 @@ function PreferencesSection({ theme, setTheme }) {
     setLoading(true)
     setStatus('')
     try {
-      const res = await usersAPI.updatePreferences(form)
+      // Backend schema uses snake_case — `emailNotifications` would be
+      // silently ignored and the toggle would never persist.
+      const res = await usersAPI.updatePreferences({
+        theme: form.theme,
+        language: form.language,
+        email_notifications: form.emailNotifications,
+      })
       setTheme(res.data.theme)
-      setStatus('Preferences saved.')
+      setStatus('Preferences saved successfully.')
     } catch (err) {
-      setStatus(err.response?.data?.detail || 'Failed to save preferences.')
+      setStatus(errorMessage(err, 'Failed to save preferences.'))
     } finally {
       setLoading(false)
     }

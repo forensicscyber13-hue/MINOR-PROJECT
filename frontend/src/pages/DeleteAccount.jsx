@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { AlertTriangle, ShieldCheck } from 'lucide-react'
 import { usersAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 
 export default function DeleteAccount() {
   const navigate = useNavigate()
@@ -25,7 +26,7 @@ export default function DeleteAccount() {
       localStorage.removeItem('user')
       setStep('done')
     } catch (err) {
-      setError(err.response?.data?.detail || 'Failed to delete account.')
+      setError(errorMessage(err, 'Failed to delete account.'))
       setStep('confirm')
     }
   }

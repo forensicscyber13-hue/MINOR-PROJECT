@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Lock, Mail, ArrowLeft } from 'lucide-react'
 import { authAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 import FormInput from '../components/FormInput'
 
 export default function PasswordReset() {
@@ -21,7 +22,7 @@ export default function PasswordReset() {
       setSuccess('If an account exists, a reset link has been sent to your email.')
       setForm({ email: '', token: '', newPassword: '' })
     } catch (err) {
-      setError(err.response?.data?.detail || 'Failed to send reset email.')
+      setError(errorMessage(err, 'Failed to send reset email.'))
     } finally {
       setLoading(false)
     }
@@ -32,11 +33,11 @@ export default function PasswordReset() {
     setError('')
     setLoading(true)
     try {
-      await authAPI.passwordResetConfirm({ token: form.token, newPassword: form.newPassword })
+      await authAPI.passwordResetConfirm({ token: form.token, new_password: form.newPassword })
       setSuccess('Password reset successful. Redirecting to login…')
       setTimeout(() => navigate('/login'), 2000)
     } catch (err) {
-      setError(err.response?.data?.detail || 'Reset failed. The link may have expired.')
+      setError(errorMessage(err, 'Reset failed. The link may have expired.'))
     } finally {
       setLoading(false)
     }

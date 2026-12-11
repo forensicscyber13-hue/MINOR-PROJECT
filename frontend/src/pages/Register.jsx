@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Mail, Lock, AlertTriangle } from 'lucide-react'
 import { authAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 import FormInput from '../components/FormInput'
 
 export default function Register() {
@@ -20,7 +21,7 @@ export default function Register() {
       setSuccess('Account created successfully! Please check your email to verify your account, then log in.')
       setForm({ email: '', username: '', password: '' })
     } catch (err) {
-      setError(err.response?.data?.detail || 'Registration failed. Please try again.')
+      setError(errorMessage(err, 'Registration failed. Please try again.'))
     } finally {
       setLoading(false)
     }

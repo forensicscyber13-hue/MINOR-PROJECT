@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Settings, RefreshCw } from 'lucide-react'
 import { auditAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 
 export default function Audit() {
   const [logs, setLogs] = useState([])
@@ -13,7 +14,7 @@ export default function Audit() {
       const res = await auditAPI.list()
       setLogs(res.data || [])
     } catch (e) {
-      setError(e.response?.data?.detail || 'Failed to load audit log')
+      setError(errorMessage(e, 'Failed to load audit log'))
     } finally {
       setLoading(false)
     }

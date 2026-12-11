@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Mail, CheckCircle, AlertTriangle, ArrowLeft } from 'lucide-react'
 import { authAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 
 export default function VerifyEmail() {
   const navigate = useNavigate()
@@ -23,7 +24,7 @@ export default function VerifyEmail() {
       })
       .catch((err) => {
         setStatus('error')
-        setMessage(err.response?.data?.detail || 'Verification failed. The link may have expired.')
+        setMessage(errorMessage(err, 'Verification failed. The link may have expired.'))
       })
   }, [])
 

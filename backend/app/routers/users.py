@@ -111,6 +111,7 @@ def create_api_key(
     db.commit()
 
     return schemas.APIKeyResponse(
+        id=db_key.id,
         key=full_key,
         key_prefix=key_prefix,
         name=data.name,

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Activity, AlertTriangle, FolderOpen, RefreshCw } from 'lucide-react'
 import { threatReplayAPI, casesAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 import Plot from 'react-plotly.js'
 
 export default function ThreatReplay() {
@@ -69,11 +70,20 @@ export default function ThreatReplay() {
     if (!caseId) return
     setError('')
     try {
-      await threatReplayAPI.addEvent({ ...newEvent, case_id: Number(caseId), confidence: Number(newEvent.confidence) || 1 })
+      await threatReplayAPI.addEvent({
+        ...newEvent,
+        // empty string would fail Pydantic's Optional[int] (422) — send null
+        evidence_id:
+          newEvent.evidence_id === '' || newEvent.evidence_id == null
+            ? null
+            : Number(newEvent.evidence_id),
+        case_id: Number(caseId),
+        confidence: Number(newEvent.confidence) || 1,
+      })
       setNewEvent({ ...newEvent, evidence_id: '', timestamp: '', event_type: '', source: '', description: '', mitre_technique: '', mitre_tactic: '', confidence: 1 })
       load(caseId)
     } catch (err) {
-      setError(err.response?.data?.detail || 'Failed to add event')
+      setError(errorMessage(err, 'Failed to add event'))
     }
   }
 

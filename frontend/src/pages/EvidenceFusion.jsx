@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { RefreshCw, Network } from 'lucide-react'
 import cytoscape from 'cytoscape'
 import { evidenceAPI, threatReplayAPI, casesAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 import { useTheme } from '../context/ThemeContext'
 
 export default function EvidenceFusion() {
@@ -115,7 +116,7 @@ export default function EvidenceFusion() {
 
       setElements([...nodes, ...edges])
     } catch (e) {
-      setError(e.response?.data?.detail || 'Failed to build correlation graph')
+      setError(errorMessage(e, 'Failed to build correlation graph'))
     } finally {
       setLoading(false)
     }
@@ -236,7 +237,7 @@ export default function EvidenceFusion() {
       await evidenceAPI.correlate(caseId)
       await load(caseId)
     } catch (e) {
-      setError(e.response?.data?.detail || 'Correlation failed')
+      setError(errorMessage(e, 'Correlation failed'))
       setLoading(false)
     }
   }

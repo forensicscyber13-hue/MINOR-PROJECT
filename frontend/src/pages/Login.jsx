@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Mail, Lock, AlertTriangle } from 'lucide-react'
 import { authAPI } from '../services/api'
+import { errorMessage } from '../utils/errors'
 import { useAuth } from '../context/AuthContext'
 import FormInput from '../components/FormInput'
 
@@ -41,7 +42,7 @@ export default function Login() {
       login(token, profile || {})
       navigate(from, { replace: true })
     } catch (err) {
-      setError(err.response?.data?.detail || 'Login failed. Please try again.')
+      setError(errorMessage(err, 'Login failed. Please try again.'))
     } finally {
       setLoading(false)
     }

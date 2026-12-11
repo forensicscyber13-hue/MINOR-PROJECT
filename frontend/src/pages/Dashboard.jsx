@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { errorMessage } from '../utils/errors'
 import {
   FilePlus2,
   FolderOpen,
@@ -124,8 +125,7 @@ export default function Dashboard() {
       } catch (e) {
         if (!cancelled) {
           setError(
-            e.response?.data?.detail ||
-              'Could not reach the API. Check your connection and try again.'
+            errorMessage(e, 'Could not reach the API. Check your connection and try again.')
           )
         }
       } finally {

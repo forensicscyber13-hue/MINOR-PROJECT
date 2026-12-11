@@ -317,8 +317,10 @@ export default function App() {
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/delete-account" element={<DeleteAccount />} />
                 <Route path="/data-deletion" element={<DataDeletion />} />
-                <Route path="*" element={<NotFound />} />
               </Route>
+              {/* Custom 404 — outside the protected shell so logged-out
+                  visitors get the real 404 page instead of a login redirect. */}
+              <Route path="*" element={<NotFound standalone />} />
             </Routes>
           </div>
         </BrowserRouter>
