@@ -1168,6 +1168,90 @@ for p in doc.paragraphs:
     if p.style.name == "Heading 1" and "[IF APPLICABLE]" in p.text:
         set_text(p, p.text.replace(" [IF APPLICABLE]", ""))
 
+
+# ------------------------------------------------------------------ polish
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+import re as _re
+
+CAP_FIG = _re.compile(r"^Figure \d+: ")
+CAP_TBL = _re.compile(r"^Table \d+: ")
+
+
+def has_drawing(p):
+    return bool(p._p.findall(f".//{W}drawing"))
+
+
+def has_page_break(p):
+    return bool(p._p.findall(f".//{W}br[@{W}type='page']"))
+
+
+def is_code_para(p):
+    return any(r.font.name == "Courier New" for r in p.runs)
+
+
+def polish():
+    # 1. remove spacer empties; keep page-break paragraphs and code blanks
+    removed = 0
+    for p in list(doc.paragraphs):
+        if p.text.strip() or has_drawing(p) or has_page_break(p) or is_code_para(p):
+            continue
+        delete_para(p)
+        removed += 1
+
+    # 2. tighten image, caption and table-caption spacing
+    for p in doc.paragraphs:
+        t = p.text.strip()
+        if has_drawing(p):
+            p.paragraph_format.line_spacing = 1.0
+            p.paragraph_format.space_before = Pt(6)
+            p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.keep_with_next = True
+        elif "\n" not in t and CAP_FIG.match(t):          # figure caption
+            p.alignment = CENTER
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(12)
+        elif "\n" not in t and CAP_TBL.match(t):          # table caption (above)
+            p.paragraph_format.space_before = Pt(12)
+            p.paragraph_format.space_after = Pt(3)
+            p.paragraph_format.keep_with_next = True
+
+    # 3. headings stay with their first paragraph
+    for p in doc.paragraphs:
+        if p.style.name in ("Heading 1", "Heading 2"):
+            p.paragraph_format.keep_with_next = True
+
+    # 4. pseudocode block: single spacing, no after-gap, slight indent
+    for p in doc.paragraphs:
+        if is_code_para(p):
+            p.paragraph_format.line_spacing = 1.0
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.left_indent = Inches(0.3)
+
+    # 5. breathing room for whatever follows a table
+    for tbl in doc.tables:
+        nxt = tbl._tbl.getnext()
+        while nxt is not None and not nxt.tag.endswith("}p"):
+            nxt = nxt.getnext()
+        if nxt is not None:
+            from docx.text.paragraph import Paragraph
+            par = Paragraph(nxt, doc)
+            if par.paragraph_format.space_before is None:
+                par.paragraph_format.space_before = Pt(12)
+
+    # 6. drop the empty template rows of the project-team table
+    #    (S.No. cells are pre-numbered by the template, so test cells[1:])
+    t3 = doc.tables[3]
+    for row in list(t3.rows)[1:]:
+        if all(not c.text.strip() for c in row.cells[1:]):
+            t3._tbl.remove(row._tr)
+
+    return removed
+
+
+removed = polish()
+print("spacer paragraphs removed:", removed)
+
 doc.save(OUTPUT)
 print("saved:", OUTPUT)
 print("paragraphs:", len(doc.paragraphs), "| tables:", len(doc.tables))
