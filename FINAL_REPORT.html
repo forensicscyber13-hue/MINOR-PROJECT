@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>EvidenceFusion AI — Final Submission Report</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #1a2233; font-size: 10.5px; line-height: 1.55; margin: 0;
+  }
+  .cover { text-align: center; padding: 60px 20px 30px; page-break-after: always; }
+  .cover .logo { width: 150px; }
+  .cover h1 { font-size: 34px; margin: 18px 0 4px; color: #16324f; letter-spacing: -0.5px; }
+  .cover .sub { font-size: 14px; color: #4a5a72; margin-bottom: 26px; }
+  .cover .meta { display: inline-block; text-align: left; border: 1px solid #d5dde8; border-radius: 10px; padding: 16px 26px; background: #f7fafd; }
+  .cover .meta div { margin: 4px 0; }
+  .cover .meta b { display: inline-block; width: 130px; color: #16324f; }
+  h2 { font-size: 16px; color: #16324f; border-bottom: 2px solid #2f6fed; padding-bottom: 4px; margin: 26px 0 10px; }
+  h3 { font-size: 12.5px; color: #24425f; margin: 14px 0 6px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 9.5px; }
+  th { background: #16324f; color: #fff; text-align: left; padding: 6px 8px; font-weight: 600; }
+  td { border: 1px solid #d5dde8; padding: 5px 8px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f5f8fc; }
+  .ok { color: #0f7b46; font-weight: 700; }
+  .pass { background: #e7f6ee; }
+  code, .mono { font-family: Consolas, monospace; font-size: 9px; background: #eef2f7; padding: 1px 4px; border-radius: 4px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+  .card { border: 1px solid #d5dde8; border-radius: 8px; padding: 10px 12px; background: #fbfcfe; }
+  .card h4 { margin: 0 0 4px; font-size: 11px; color: #16324f; }
+  .badge { display: inline-block; background: #e7f6ee; color: #0f7b46; border: 1px solid #9ed7bc; border-radius: 20px; padding: 1px 9px; font-size: 9px; font-weight: 700; }
+  ul { margin: 4px 0 10px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  .foot { margin-top: 26px; padding-top: 8px; border-top: 1px solid #d5dde8; color: #6b7a90; font-size: 9px; text-align: center; }
+  .pagebreak { page-break-before: always; }
+  .kpi { display: flex; gap: 10px; margin: 10px 0 16px; }
+  .kpi div { flex: 1; text-align: center; border: 1px solid #d5dde8; border-radius: 10px; padding: 10px 4px; background: #f7fafd; }
+  .kpi .n { font-size: 22px; font-weight: 800; color: #2f6fed; display: block; }
+  .kpi .l { font-size: 8.5px; color: #4a5a72; text-transform: uppercase; letter-spacing: 0.6px; }
+</style>
+</head>
+<body>
+
+<!-- ================= COVER ================= -->
+<div class="cover">
+  <img class="logo" src="frontend/public/logo.png" alt="EvidenceFusion AI" />
+  <h1>EvidenceFusion AI</h1>
+  <div class="sub">Intelligent Digital Forensics &amp; Cyberattack Investigation Platform<br/>Final Submission Report — Full &amp; Final Verification</div>
+  <div class="meta">
+    <div><b>Project</b> Minor Project — Final Year</div>
+    <div><b>Date</b> 12 December 2026</div>
+    <div><b>Frontend</b> https://minor-project-8i9f.netlify.app</div>
+    <div><b>Backend API</b> https://evidencefusion-api-6ggi.onrender.com</div>
+    <div><b>Repository</b> https://github.com/forensicscyber13-hue/MINOR-PROJECT</div>
+    <div><b>Stack</b> React + Vite + Tailwind · FastAPI + Pydantic + SQLAlchemy + SQLite</div>
+    <div><b>Status</b> <span class="badge">ALL CHECKS PASSED</span></div>
+  </div>
+</div>
+
+<!-- ================= 1. VERIFICATION ================= -->
+<h2>1. Final Verification Results (live production environment)</h2>
+<div class="kpi">
+  <div><span class="n">17/17</span><span class="l">API endpoints</span></div>
+  <div><span class="n">9/9</span><span class="l">Routes clean</span></div>
+  <div><span class="n">22/22</span><span class="l">Interaction flows</span></div>
+  <div><span class="n">5/5</span><span class="l">Mobile checks (390px)</span></div>
+  <div><span class="n">10/10</span><span class="l">Case studies</span></div>
+</div>
+
+<table>
+  <tr><th style="width:24%">Suite</th><th style="width:34%">Tool</th><th>Result</th></tr>
+  <tr class="pass"><td>API endpoint sweep</td><td><code>sweep_api.py</code></td><td class="ok">17/17 endpoints OK — health, auth/me, users, preferences, API keys, cases, evidence, content, correlations, anti-trace verify (single + all), threat-replay timeline + MITRE, investigation summary, audit</td></tr>
+  <tr class="pass"><td>Route audit</td><td><code>_smoke/route_audit.js</code></td><td class="ok">9/9 routes CLEAN — 0 console errors, 0 failed requests (dashboard, cases, evidence, anti-trace, threat-replay, evidence-fusion, investigation, audit, settings)</td></tr>
+  <tr class="pass"><td>Interaction audit</td><td><code>_smoke/interact_audit.js</code></td><td class="ok">22/22 flows PASS, 0 console errors — full user journeys (see table below)</td></tr>
+  <tr class="pass"><td>Mobile audit (390×844)</td><td><code>_smoke/mobile_audit.js</code></td><td class="ok">5/5 PASS — no horizontal overflow, hamburger menu, drawer navigation, document viewer, public pages</td></tr>
+  <tr class="pass"><td>Case-study data integrity</td><td><code>check_live.py</code></td><td class="ok">10/10 documents live, 13 sections each, findings + relationship graph present</td></tr>
+  <tr class="pass"><td>Auto-restore proof</td><td><code>/health</code> boot id</td><td class="ok">New deploy (boot_id <code>2c9f1e7f680f</code>) wiped SQLite → startup auto-seed restored 10/10 with zero manual action</td></tr>
+</table>
+
+<h3>Interaction flows covered (22/22)</h3>
+<table>
+  <tr><th>#</th><th>Flow</th><th>#</th><th>Flow</th></tr>
+  <tr><td>1</td><td>Login with cookie banner visible (banner must not block Sign In)</td><td>12</td><td>Audit log refresh (13+ rows)</td></tr>
+  <tr><td>2</td><td>Cookie banner → Manage settings → Save preferences (real opt-in, no dark pattern)</td><td>13</td><td>Settings — all 4 tabs load</td></tr>
+  <tr><td>3</td><td>Dashboard quick action → Cases</td><td>14</td><td>Profile save + success message</td></tr>
+  <tr><td>4</td><td>Create case with client-side validation (empty form blocked)</td><td>15</td><td>Preferences save + persists after reload</td></tr>
+  <tr><td>5</td><td>Open case detail modal</td><td>16</td><td>API key create + delete (full lifecycle)</td></tr>
+  <tr><td>6</td><td>Evidence → View → DocumentViewer with content</td><td>17</td><td>Theme switch (forensic-dark ⇄ ocean-deep)</td></tr>
+  <tr><td>7</td><td>Evidence ingest — upload working copy + list</td><td>18</td><td>Logout</td></tr>
+  <tr><td>8</td><td>AntiTrace → Re-verify All (SHA-256/512)</td><td>19</td><td>Register a new account</td></tr>
+  <tr><td>9</td><td>ThreatReplay → Add timeline event + MITRE mapping</td><td>20</td><td>Password reset request</td></tr>
+  <tr><td>10</td><td>EvidenceFusion → Re-correlate + relationship graph (canvas)</td><td>21</td><td>Contact form submit</td></tr>
+  <tr><td>11</td><td>Investigation → AI summary rendered (7,700+ chars)</td><td>22</td><td>Public pages: privacy / terms / refund / team / custom 404</td></tr>
+</table>
+
+<!-- ================= 2. BUGS ================= -->
+<h2 class="pagebreak">2. Bugs Found &amp; Fixed in This Final Pass</h2>
+<p>Every item below was reproduced by an automated test, fixed, and re-verified on the live site.</p>
+<table>
+  <tr><th style="width:4%">#</th><th style="width:30%">Bug</th><th style="width:38%">Root cause → Fix</th><th>Status</th></tr>
+  <tr><td>1</td><td>React crash (minified error #31) on any API validation error</td><td>FastAPI 422 <code>detail</code> arrays/objects rendered directly as React children in 16 error handlers → shared <code>errorMessage()</code> helper (<code>frontend/src/utils/errors.js</code>) now formats every API error</td><td class="ok">Fixed</td></tr>
+  <tr><td>2</td><td>ThreatReplay “Add Event” always failed HTTP 422</td><td><code>evidence_id: ''</code> (empty string) rejected for <code>Optional[int]</code> → send <code>null</code></td><td class="ok">Fixed</td></tr>
+  <tr><td>3</td><td>Cookie banner blocked the Sign In button (desktop overlay)</td><td>Full-screen overlay swallowed clicks → outer wrapper <code>pointer-events-none</code></td><td class="ok">Fixed</td></tr>
+  <tr><td>4</td><td><b>Mobile: cookie banner covered the Sign In button — untappable</b></td><td>Measured overlap: banner occupied y=539–828 on 390×844, Sign In at y=552. Fix: <code>html.cookie-pending</code> class + auth forms anchor to top with bottom padding below 640px</td><td class="ok">Fixed</td></tr>
+  <tr><td>5</td><td>“Manage settings” was a dark pattern (accepted everything)</td><td>Rewritten: Essential (always on) + Analytics opt-in with Back/Save</td><td class="ok">Fixed</td></tr>
+  <tr><td>6</td><td>Settings → Preferences silently ignored saves</td><td>camelCase payload (<code>emailNotifications</code>) vs snake_case schema (<code>email_notifications</code>) + state never loaded on mount → corrected + load-on-mount + clear success message</td><td class="ok">Fixed</td></tr>
+  <tr><td>7</td><td>API key delete failed (422)</td><td>Creation response schema had no <code>id</code>, so the frontend could not build the DELETE URL → <code>id</code> added to <code>APIKeyResponse</code> + list refetch after create</td><td class="ok">Fixed</td></tr>
+  <tr><td>8</td><td>Password reset confirm always 422</td><td>Frontend sent <code>newPassword</code>, backend expects <code>new_password</code> → payload corrected</td><td class="ok">Fixed</td></tr>
+  <tr><td>9</td><td>App’s own account rejected by its reset form</td><td>Pydantic <code>EmailStr</code> rejects the internal <code>.local</code> domain → custom <code>LocalEmail</code> validator accepts internal domains, still rejects malformed addresses</td><td class="ok">Fixed</td></tr>
+  <tr><td>10</td><td>Custom 404 never shown to logged-out visitors</td><td><code>*</code> route sat inside the protected shell → redirected to login. Moved outside as standalone NotFound</td><td class="ok">Fixed</td></tr>
+  <tr><td>11</td><td><b>10 case studies disappeared after every deploy</b></td><td>Render free tier wipes SQLite on each redeploy; reseeding was manual. Fix: <code>seed_case_studies()</code> runs at startup — if the case table is empty it recreates the demo case and re-ingests the 10 git-tracked DOCX files (staged as copies; originals never touched). Proven live: new boot → 10/10 restored with zero manual action</td><td class="ok">Fixed permanently</td></tr>
+  <tr><td>12</td><td>Demo credentials present in docs</td><td>Password table removed from <code>docs/INSTALLATION.md</code> and <code>docs/TESTING.md</code> — accounts exist only in the server-side seed; nothing published in UI, README, docs or bundle</td><td class="ok">Fixed</td></tr>
+</table>
+
+<!-- ================= 3. FEATURES ================= -->
+<h2>3. Delivered Features</h2>
+<div class="grid">
+  <div class="card"><h4>Three forensic engines</h4>
+    <b>EvidenceFusion</b> — ingestion, extraction, entity identification, correlation, Cytoscape relationship graphs, AI-assisted summaries.<br/>
+    <b>AntiTrace</b> — SHA-256/SHA-512 integrity verification, metadata anomaly detection, chain of custody.<br/>
+    <b>ThreatReplay</b> — incident timeline, attack-pattern analysis, MITRE ATT&amp;CK mapping, Plotly visualization.</div>
+  <div class="card"><h4>10 forensic case studies</h4>
+    FC-2026-001 … 010 (murder, cybercrime, mobile forensics, financial fraud, fingerprints, bloodstain pattern, document forgery, drug/chemical, sexual assault, road accident) — each with <b>13 required sections</b>, findings, evidence items and a relationship graph.</div>
+  <div class="card"><h4>Real auth &amp; account lifecycle</h4>
+    Register, login/logout (JWT + bcrypt), password reset, email verification, onboarding, delete account, data-deletion request, RBAC (admin / investigator / viewer), API keys with hashed storage.</div>
+  <div class="card"><h4>UI/UX &amp; accessibility</h4>
+    4 themes (forensic-dark, ocean-deep, forest-guardian, midnight-violet), custom 404, loading/empty/error states everywhere, keyboard navigation, ARIA labels, 390 px responsive layout with drawer navigation.</div>
+  <div class="card"><h4>Privacy &amp; compliance pages</h4>
+    Privacy policy, terms of service, refund policy, contact form, team page. Cookie consent with real Essential/Analytics choices — <b>no dark patterns</b>, banner never blocks page interaction.</div>
+  <div class="card"><h4>Forensic principles enforced</h4>
+    Originals never modified (working copies only), SHA-256/512 on ingest, full chain-of-custody audit log, no secrets in frontend, AI conclusions clearly separated from verified findings.</div>
+</div>
+
+<!-- ================= 4. ARCHITECTURE ================= -->
+<h2>4. Architecture &amp; Deployment</h2>
+<table>
+  <tr><th style="width:22%">Layer</th><th style="width:40%">Technology</th><th>Notes</th></tr>
+  <tr><td>Frontend</td><td>React 18 + Vite + Tailwind CSS, Cytoscape.js, Plotly.js</td><td>Static build hosted on Netlify (SPA redirect + security headers in <code>netlify.toml</code>)</td></tr>
+  <tr><td>Backend</td><td>Python 3.10, FastAPI, Pydantic, SQLAlchemy</td><td>Hosted on Render (free tier), <code>render.yaml</code> blueprint, <code>/health</code> with boot id</td></tr>
+  <tr><td>Database</td><td>SQLite (demo) — schema portable to PostgreSQL</td><td>Auto-seeded at startup when empty (see bug #11)</td></tr>
+  <tr><td>Storage</td><td>Local filesystem → Cloudflare R2 ready</td><td>Evidence stored privately as working copies</td></tr>
+  <tr><td>AI</td><td>Google Gemini (server-side only)</td><td>Key never exposed to the frontend; summaries labelled AI-assisted</td></tr>
+  <tr><td>CI/CD</td><td>GitHub <code>main</code> → Netlify (frontend) + Render (backend)</td><td>Auto-deploy on every push to <code>main</code>; backend re-seeds itself after each deploy</td></tr>
+</table>
+
+<h3>Forensic &amp; security principles</h3>
+<ul>
+  <li>Original evidence is never modified — uploads stored as working copies; staging files are copies, sources untouched.</li>
+  <li>Every action audit-logged with user, timestamp and resource (chain of custody).</li>
+  <li>No binary execution during metadata extraction — filesystem-level only.</li>
+  <li>No secrets in the frontend bundle (verified by automated scan: 0 credential/secret hits).</li>
+  <li>No credentials published anywhere in UI, README or docs; accounts are created through registration or the server-side seed.</li>
+  <li>AI-generated conclusions presented separately from verified forensic findings.</li>
+</ul>
+
+<!-- ================= 5. QA PROCESS ================= -->
+<h2>5. QA Process</h2>
+<ul>
+  <li><b>Offline:</b> <code>test_documents.py</code> parses all 10 DOCX case studies (13 sections, findings, graph) — 10/10.</li>
+  <li><b>Local API:</b> <code>test_api.py</code> round-trips auth, cases, evidence, content.</li>
+  <li><b>Live API:</b> <code>sweep_api.py</code> exercises 17 endpoints against production — 17/17.</li>
+  <li><b>Live UI:</b> Playwright suites — routes (9/9 clean), interactions (22/22), mobile 390 px (5/5); zero console errors.</li>
+  <li><b>Data:</b> <code>check_live.py</code> verifies 10/10 documents remain live after every deploy (auto-seed).</li>
+  <li><b>Secrets:</b> bundle + repo scan for credentials/API keys — clean.</li>
+</ul>
+
+<div class="foot">
+  EvidenceFusion AI — Final Submission Report · generated 12 December 2026 ·
+  repository: github.com/forensicscyber13-hue/MINOR_PROJECT · site: minor-project-8i9f.netlify.app
+</div>
+</body>
+</html>
