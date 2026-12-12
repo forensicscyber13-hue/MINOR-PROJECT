@@ -72,6 +72,9 @@ _smoke/preview.htm
 _smoke/preview_files/
 _smoke/preview_shots/
 _smoke/template_dump.txt
+_smoke/ppt_dump.txt
+_smoke/ppt_shots/
+_smoke/ppt_hires/
 
 # OS
 .DS_Store
