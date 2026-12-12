@@ -47,22 +47,42 @@ AUTH = {"Authorization": f"Bearer {d['access_token']}"}
 print("login ok")
 
 case_number = "FC-LIVE-20261208"
-s, b = req("POST", "/cases/", {
-    "case_number": case_number,
-    "title": "Live Verification - Forensic Case Study Documents",
-    "description": "Ten case-study documents ingested on the deployed backend.",
-}, headers=AUTH)
-s, d = j(s, b)
-if s not in (200, 201):
-    print("CASE FAILED:", s, d)
-    sys.exit(1)
-case_id = d["id"]
-print(f"case created id={case_id}")
+# Reuse the case if the backend already auto-seeded it at startup (main.py
+# seed_case_studies) — otherwise we would create a duplicate every run.
+s, b = req("GET", "/cases/", headers=AUTH)
+cases = j(s, b)[1]
+existing = [c for c in (cases if isinstance(cases, list) else [])
+            if c.get("case_number") == case_number]
+if existing:
+    case_id = existing[0]["id"]
+    s, b = req("GET", f"/evidence/{case_id}", headers=AUTH)
+    items = j(s, b)[1]
+    items = items if isinstance(items, list) else []
+    # filename -> evidence id, so already-ingested docs are re-verified below
+    have = {e.get("original_filename"): e.get("id") for e in items}
+    print(f"reusing existing case id={case_id} ({len(have)} documents already present)")
+else:
+    have = {}
+    s, b = req("POST", "/cases/", {
+        "case_number": case_number,
+        "title": "Live Verification - Forensic Case Study Documents",
+        "description": "Ten case-study documents ingested on the deployed backend.",
+    }, headers=AUTH)
+    s, d = j(s, b)
+    if s not in (200, 201):
+        print("CASE FAILED:", s, d)
+        sys.exit(1)
+    case_id = d["id"]
+    print(f"case created id={case_id}")
 
 files = sorted(p for p in DOCS.glob("*.docx") if p.name != "Master_Index.docx")
 boundary = "----live" + uuid.uuid4().hex
 uploaded = []
 for p in files:
+    if p.name in have:
+        uploaded.append((p.name, True, have[p.name], None))
+        print(f"  [SKIP] {p.name} (already ingested)")
+        continue
     body = bytearray()
     body += f"--{boundary}\r\n".encode()
     body += f'Content-Disposition: form-data; name="file"; filename="{p.name}"\r\n'.encode()

@@ -1,4 +1,8 @@
 import os
+import shutil
+import traceback
+from pathlib import Path
+
 from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -7,8 +11,9 @@ from fastapi.responses import FileResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import engine, Base, get_db
-from app import models
+from app import models, schemas
 from app.config import settings
+from app.services import evidence_service
 from app.routers import (
     auth, cases, evidence, anti_trace, threat_replay,
     investigation, audit, auth_extended, users,
@@ -214,6 +219,53 @@ def seed_default_users():
             )
             db.add(viewer)
         db.commit()
+    finally:
+        db.close()
+
+
+@app.on_event("startup")
+def seed_case_studies():
+    """Re-create the 10 demo case-study documents whenever the database is empty.
+
+    Render's free tier wipes SQLite on every deploy/restart, so the demo data
+    must rebuild itself at boot instead of relying on a manual re-seed. Runs
+    only when there are no cases at all — user-created data is never touched.
+    """
+    db = next(get_db())
+    try:
+        if db.query(models.Case).count() > 0:
+            return  # data present — nothing to do
+        admin = db.query(models.User).filter(models.User.username == "admin").first()
+        if not admin:
+            return  # seed_default_users() runs first; without an owner we wait for next boot
+        docs_dir = Path(__file__).resolve().parents[2] / "Forensic_Case_Studies"
+        docs = sorted(p for p in docs_dir.glob("*.docx") if p.name != "Master_Index.docx")
+        if not docs:
+            print("seed_case_studies: no case-study documents found at", docs_dir)
+            return
+
+        case = evidence_service.create_case(
+            db,
+            schemas.CaseCreate(
+                case_number="FC-LIVE-20261208",
+                title="Live Verification - Forensic Case Study Documents",
+                description="Ten case-study documents ingested automatically at startup.",
+            ),
+            admin.id,
+        )
+        # ingest_evidence() MOVES the staged file, so stage copies — never the
+        # git-tracked originals in Forensic_Case_Studies/.
+        staging = Path(settings.STORAGE_LOCAL_ROOT) / "uploads"
+        staging.mkdir(parents=True, exist_ok=True)
+        for doc in docs:
+            staged = staging / doc.name
+            shutil.copy2(doc, staged)
+            evidence_service.ingest_evidence(db, case.id, str(staged), admin.id)
+        count = db.query(models.Evidence).filter(models.Evidence.case_id == case.id).count()
+        print(f"seed_case_studies: restored case {case.case_number} with {count} documents")
+    except Exception:
+        # Never take the API down over demo data — log and continue.
+        print("seed_case_studies FAILED:\n" + traceback.format_exc())
     finally:
         db.close()
 
