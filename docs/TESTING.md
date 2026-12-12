@@ -7,8 +7,8 @@
 - Frontend: `npm run dev` (or single-origin via backend :8000)
 
 ### 2. Authentication
-- [ ] Login as `admin` / `Admin@123` → receives JWT
-- [ ] Login as `viewer` / `Viewer@123` → receives JWT but cannot access `/audit/` (403)
+- [ ] Login with a locally seeded account (see `backend/app/main.py` → `seed_default_users`) → receives JWT
+- [ ] Login with a viewer-role account → receives JWT but cannot access `/audit/` (403)
 - [ ] Invalid credentials → 400
 - [ ] Expired/missing token on protected route → 401
 

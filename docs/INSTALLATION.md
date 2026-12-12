@@ -48,12 +48,12 @@ npm run build
 - API docs: http://127.0.0.1:8000/docs
 - Health: http://127.0.0.1:8000/health
 
-## 5. Demo credentials
-| User | Password | Role |
-|------|----------|------|
-| admin | Admin@123 | admin |
-| investigator | Investigator@123 | investigator |
-| viewer | Viewer@123 | viewer |
+## 5. First-run accounts
+Three accounts (`admin`, `investigator`, `viewer`) are created automatically on
+first startup by the server-side seed in `backend/app/main.py`
+(`seed_default_users`). Their passwords exist only in that backend seed — they
+are never published in the UI, README, docs, or the frontend bundle. You can
+also register your own account from the login screen ("Create an account").
 
 ## Environment variables (backend/.env)
 | Variable | Purpose | Example |

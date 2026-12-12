@@ -1,6 +1,7 @@
 import os
 import shutil
 import traceback
+import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, Depends, HTTPException, Request
@@ -270,6 +271,11 @@ def seed_case_studies():
         db.close()
 
 
+# Unique per process start — lets deploy checks prove a *new* boot happened
+# (Render's free tier redeploys wipe SQLite; seed_case_studies rebuilds it).
+BOOT_ID = uuid.uuid4().hex[:12]
+
+
 @app.get("/health")
 def health():
-    return {"status": "healthy"}
+    return {"status": "healthy", "boot_id": BOOT_ID}
