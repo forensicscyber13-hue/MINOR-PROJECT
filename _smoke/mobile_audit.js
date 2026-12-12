@@ -52,24 +52,33 @@ const fail = (m) => { throw new Error(m); };
 
   await step('mobile: navigate via menu to cases + evidence', async () => {
     // open the mobile drawer (hamburger in the topbar)
-    const openBtn = page.locator('button[aria-label*="Open" i], button[aria-label*="menu" i], button[aria-label*="Menu" i]').first();
+    const openBtn = page.locator('button[aria-label="Open navigation menu"]');
     if (!(await openBtn.count())) fail('no hamburger button found');
     await openBtn.click();
-    await page.waitForTimeout(600);
-    await page.click('a[href="/cases"], text=Cases');
+    await page.waitForTimeout(700);
+    const link = page.locator('#app-sidebar button', { hasText: /^Cases$/ });
+    if (!(await link.count())) fail('sidebar Cases button not found after opening menu');
+    await link.click();
     await page.waitForURL(/\/cases/, { timeout: 15000 }).catch(() => fail('menu did not navigate to /cases'));
     await page.waitForTimeout(1200);
-    if (!(await bodyText()).includes('CASE NUMBER') && !(await bodyText()).includes('Case')) fail('cases page empty');
+    const t = await bodyText();
+    if (!/CASE NUMBER|New Case/i.test(t)) fail('cases page empty');
     const ov = await overflow();
     if (ov > 4) fail('cases overflow: ' + ov + 'px');
     return 'menu -> /cases ok, fits';
   });
 
   await step('mobile: evidence page + viewer open/close', async () => {
-    const openBtn = page.locator('button[aria-label*="Open" i], button[aria-label*="menu" i], button[aria-label*="Menu" i]').first();
-    await openBtn.click().catch(() => {});
-    await page.waitForTimeout(500);
-    await page.click('a[href="/evidence"], text=Evidence').catch(async () => { await goto('/evidence'); });
+    const openBtn = page.locator('button[aria-label="Open navigation menu"]');
+    if (await openBtn.count()) {
+      await openBtn.click();
+      await page.waitForTimeout(700);
+      const link = page.locator('#app-sidebar button', { hasText: /^Evidence$/ });
+      if (await link.count()) await link.click();
+      else await goto('/evidence');
+    } else {
+      await goto('/evidence');
+    }
     await page.waitForURL(/\/evidence/, { timeout: 15000 }).catch(() => fail('nav to /evidence failed'));
     await page.waitForTimeout(2500);
     const ov = await overflow();
