@@ -1,207 +1,345 @@
-# EvidenceFusion AI
+# 🔬 EvidenceFusion AI — Digital Forensics & Cyberattack Investigation Platform
 
-<p align="center">
-  <img src="frontend/public/logo.png" alt="EvidenceFusion AI — Intelligence · Synthesis · Truth" width="420" />
-</p>
+> **From Raw Evidence to Courtroom-Ready Truth.**
 
-Intelligent Digital Forensics & Cyberattack Investigation Platform
+**EvidenceFusion AI** is an intelligent digital forensics and cyberattack investigation platform that turns raw evidence into verified, court-ready findings.
 
-**EvidenceFusion AI** is an advanced final-year project platform with three integrated forensic engines:
+Instead of juggling separate tools for integrity verification, correlation and incident reconstruction, a forensic investigator can ingest evidence once and drive three integrated engines from a single workspace — with every action recorded in an immutable chain-of-custody log.
 
-| Engine | Purpose |
-|--------|---------|
-| **EvidenceFusion** | Evidence ingestion, extraction, entity identification, correlation, relationship graphs, AI-assisted investigation |
-| **AntiTrace** | SHA-256/SHA-512 integrity verification, metadata anomaly detection, chain of custody, audit trails |
-| **ThreatReplay** | Incident timeline reconstruction, attack-pattern analysis, MITRE ATT&CK mapping, attack visualization |
+Every conclusion is either **cryptographically verified** (SHA-256/SHA-512, metadata, custody logs) or **clearly labelled as AI-assisted** — never presented as verified forensic fact.
 
-## Highlights
+---
 
-- **Document Viewer** — upload a report (DOCX/PDF/txt/md/csv/json/xml/html) and read it in-app with
-  Overview / Full Document / **Relationship Graph** (Cytoscape) / Raw Text tabs
-- **10 forensic case studies** (FC-2026-001 … 010) covering murder, cybercrime, mobile forensics,
-  financial fraud, fingerprint, bloodstain pattern, document forgery, drug/chemical, sexual assault
-  and road-accident investigations — each with 13 required sections, findings and a relationship graph
-- **4 switchable themes** — forensic-dark, ocean-deep, forest-guardian, midnight-violet
-- **Real auth flow** — register, login/logout, password reset, email verification, delete account,
-  data-deletion request, onboarding, cookie consent
-- **Accessibility & mobile** — keyboard navigation, ARIA labels, 390 px responsive layout, custom 404
-- **Privacy-first** — originals never modified, private storage, full chain-of-custody audit log
+## 📌 1. Problem Statement
 
-## Stack
+Forensic investigations produce large volumes of heterogeneous material — documents, images, logs, disk images and reports — that must be preserved, verified, correlated and reconstructed under strict evidentiary rules.
 
-- **Frontend**: React, Vite, Tailwind CSS, Cytoscape.js, Plotly.js
-- **Backend**: Python, FastAPI, Pydantic, SQLAlchemy
-- **Database**: SQLite (local dev) / PostgreSQL (production-ready via SQLAlchemy)
-- **Storage**: Local filesystem (dev) → Cloudflare R2 (production)
-- **AI**: Google Gemini API (server-side only; keys never exposed to frontend)
-- **Auth**: JWT + RBAC (admin / investigator / viewer), bcrypt password hashing
+In practice, integrity hashing, metadata review, relationship mapping and timeline reconstruction live in separate tools with separate logs. Findings are hard to reproduce, provenance is easy to lose, and AI-generated commentary risks being mistaken for verified evidence.
 
-## Quick Start (Local)
+EvidenceFusion AI addresses this by combining ingestion, verification, correlation and reconstruction in one auditable platform where **originals are never modified**, every action is logged, and AI output is always separated from verified findings.
+
+## 🎯 2. Project Objectives
+
+- Ingest evidence as read-only working copies without ever modifying the original.
+- Compute strong hashes (SHA-256 / SHA-512) at ingest and re-verify them on demand.
+- Extract structured case-study content: 13 required sections, findings, evidence items.
+- Identify entities and correlate them into a relationship graph.
+- Reconstruct incident timelines and map attack patterns to MITRE ATT&CK.
+- Generate AI-assisted investigation summaries, clearly separated from verified findings.
+- Record every action in a chain-of-custody audit log with user, timestamp and resource.
+- Enforce authentication and role-based access control (admin / investigator / viewer).
+- Deliver a responsive, accessible, themeable UI with loading, empty and error states everywhere.
+
+## ✨ 3. Features
+
+| Feature | Description |
+| ----------------------------- | ------------------------------------------------------------ |
+| Evidence Ingestion | Upload working copies; originals are never modified. |
+| Cryptographic Integrity | SHA-256 / SHA-512 computed at ingest, re-verifiable anytime (AntiTrace). |
+| Metadata Anomaly Detection | Filesystem-level metadata inspection — binaries are never executed. |
+| Case Study Parsing | 10 forensic case studies (FC-2026-001…010), 13 sections each, with findings and graphs. |
+| Document Viewer | Read reports in-app with Overview / Full Document / Relationship Graph / Raw Text tabs. |
+| Entity Correlation | Entity extraction + Cytoscape relationship graph with Re-correlate. |
+| Timeline Reconstruction | ThreatReplay event timeline with MITRE ATT&CK mapping and Plotly visualization. |
+| AI Investigation Summaries | Gemini-powered summaries, labelled AI-assisted, server-side key only. |
+| Chain of Custody | Immutable audit log of every action (who, what, when, which resource). |
+| Full Auth Lifecycle | Register, login/logout, password reset, email verification, delete account, data-deletion request. |
+| API Keys | Hashed, expiring programmatic credentials with full create/delete lifecycle. |
+| 4 Themes | forensic-dark, ocean-deep, forest-guardian, midnight-violet. |
+| Cookie Consent | Real Essential/Analytics choices — no dark patterns, never blocks the page. |
+| Privacy & Legal Pages | Privacy policy, terms of service, refund policy, contact, team, custom 404. |
+| Accessibility & Mobile | Keyboard navigation, ARIA labels, 390 px responsive layout with drawer navigation. |
+
+## 🛡️ 4. Forensic Principles (Security)
+
+1. **Original evidence is never modified** — uploads are stored as working copies.
+2. **Chain of custody** — every action is audit-logged with user, timestamp, and resource.
+3. **Private storage** — evidence stored privately (local dev → Cloudflare R2 in prod).
+4. **No binary execution** — metadata extraction is filesystem-level only.
+5. **AI separated from verified findings** — Gemini summaries are clearly labelled AI-assisted, never admissible as verified forensic evidence.
+6. **No secrets in frontend** — GEMINI_API_KEY and R2 credentials live only in backend `.env`, never committed (verified by automated bundle scan).
+7. **No credentials on screen** — accounts are created through registration; nothing is advertised in the UI, README or docs.
+
+## 🧠 5. Forensic & Technical Concepts Used
+
+- Cryptographic Hashing (SHA-256 / SHA-512) and Integrity Verification
+- Chain of Custody and Audit Trails
+- Working-Copy Evidence Handling (write-once ingest)
+- Metadata Extraction & Anomaly Detection
+- Named Entity Recognition and Relationship Extraction
+- Graph-Based Correlation (nodes = evidence/entities/findings/techniques)
+- Incident Timeline Reconstruction
+- MITRE ATT&CK Technique Mapping
+- Retrieval-grounded, Labeled AI Summaries (RAG-style, server-side)
+- JWT Authentication, RBAC and bcrypt Password Hashing
+- Pydantic Validation, SQLAlchemy ORM, REST API Design
+
+## ⚙️ 6. System Architecture
+
+The platform follows an ingest-once, verify-always architecture with three integrated engines.
+
+### Evidence Processing Pipeline
+
+1. **Ingestion:** upload staged as a working copy — the original file is never touched.
+2. **Hashing:** SHA-256 and SHA-512 computed at ingest.
+3. **Metadata Extraction:** filesystem-level inspection; suspicious binaries never executed.
+4. **Text Extraction:** DOCX/PDF/txt/md/csv/json/xml/html parsed in-app.
+5. **Case-Study Parsing:** 13 required sections, findings and evidence items identified.
+6. **Entity Identification:** entities extracted and correlated into a relationship graph.
+7. **Verification:** hashes re-checked on demand (single file or whole case).
+
+### Investigation Pipeline
+
+1. The investigator selects a case and its evidence.
+2. **EvidenceFusion** builds the correlation graph (Cytoscape).
+3. **ThreatReplay** reconstructs the timeline and maps MITRE ATT&CK techniques.
+4. **AntiTrace** re-verifies integrity and surfaces metadata anomalies.
+5. **Gemini** produces an AI-assisted summary, clearly labelled as such.
+6. Every step is written to the **chain-of-custody audit log**.
+
+### Architecture Overview
+
+```text
+        CASE STUDY DOCUMENTS / EVIDENCE FILES
+                      |
+                      v
+          INGESTION (working copy only)
+          original never modified
+                      |
+                      v
+        SHA-256 / SHA-512 + METADATA EXTRACTION
+                      |
+                      v
+             TEXT EXTRACTION & PARSING
+             (13 sections, findings)
+                      |
+                      v
+          ENTITY IDENTIFICATION + CORRELATION
+                      |
+        +-------------+-------------+----------------+
+        |             |             |                |
+        v             v             v                v
+   ANTI-TRACE    EVIDENCEFUSION   THREATREPLAY   AI SUMMARY
+   integrity     relationship     timeline +     (Gemini,
+   re-verify     graph (Cytoscape) MITRE ATT&CK   labelled)
+        |             |             |                |
+        +-------------+-------------+----------------+
+                                  |
+                                  v
+                     CHAIN-OF-CUSTODY AUDIT LOG
+                     (who · what · when · resource)
+```
+
+## 🛠️ 7. Technology Stack
+
+| Technology | Purpose |
+| --------------------- | ------------------------------------------------- |
+| React 18 + Vite | Frontend single-page application |
+| Tailwind CSS | Styling, 4 switchable themes, responsive layout |
+| Cytoscape.js | Evidence relationship graphs |
+| Plotly.js | Timeline / attack visualization |
+| Python 3.10 | Core backend language |
+| FastAPI | High-performance REST API |
+| Pydantic | Request/response validation |
+| SQLAlchemy | ORM and database access |
+| SQLite | Demo database (PostgreSQL-ready via SQLAlchemy) |
+| bcrypt + JWT | Password hashing and token auth |
+| Google Gemini | AI-assisted investigation summaries (server-side only) |
+| Cloudflare R2 | Production evidence storage (local FS in dev) |
+| Playwright | Automated route / interaction / mobile audits |
+| Git & GitHub | Version control |
+| Netlify + Render | Frontend + backend hosting |
+
+## 📁 8. Project Structure
+
+```text
+MINOR_PROJECT/
+│
+├── backend/                    # FastAPI forensic engine
+│   └── app/
+│       ├── main.py             # App entry, auto-seed, SPA fallback, /health
+│       ├── config.py           # Settings (env-driven, secrets never hardcoded)
+│       ├── database.py         # SQLAlchemy engine/session
+│       ├── models.py           # SQLAlchemy models
+│       ├── schemas.py          # Pydantic schemas
+│       ├── security.py         # JWT create/decode
+│       ├── auth.py             # bcrypt password hashing
+│       ├── deps.py             # get_current_user, require_role
+│       ├── routers/            # auth, cases, evidence, anti-trace,
+│       │                       # threat-replay, investigation, audit, users
+│       ├── services/           # evidence, anti-trace, threat-replay, ai
+│       └── utils/              # file_handler, hash_utils, metadata_extractor
+│
+├── frontend/                   # React + Vite + Tailwind
+│   ├── public/                 # logo.png, logo-mark.png (favicon)
+│   └── src/
+│       ├── App.jsx             # Routing + layout (sidebar/topbar)
+│       ├── services/api.js     # Axios API client
+│       ├── context/            # AuthContext, ThemeContext
+│       ├── components/         # DocumentViewer, CookieConsent, ...
+│       ├── pages/              # Login, Dashboard, Cases, Evidence, ...
+│       ├── utils/errors.js     # Shared API error formatter
+│       └── index.css           # 4 CSS-variable themes
+│
+├── Forensic_Case_Studies/      # 10 DOCX case studies + master index
+├── docs/                       # ARCHITECTURE, API, INSTALLATION,
+│                               # SECURITY, TESTING, DEPLOYMENT
+├── _smoke/                     # Playwright audits + PDF report generator
+│
+├── test_documents.py           # Offline parser tests (13 sections, graph)
+├── test_api.py                 # Local API round-trip tests
+├── test_live.py                # Deployed backend end-to-end seeding
+├── check_live.py               # Read-only live data integrity check
+├── sweep_api.py                # 17-endpoint live API sweep
+├── FINAL_REPORT.html           # Final submission report (HTML source)
+├── EvidenceFusion_Final_Report.pdf
+├── netlify.toml                # Netlify build + SPA redirect
+├── render.yaml                 # Render blueprint (uvicorn + health check)
+└── LICENSE
+```
+
+## 🚀 9. Installation and Setup
 
 ### Prerequisites
-- Python 3.10+
-- Node.js 18+
+
+- Python 3.10 or later
+- Node.js 18 or later
 - Git
 
-### 1. Backend
+### Step 1: Clone the Repository
+
+```bash
+git clone https://github.com/forensicscyber13-hue/MINOR-PROJECT.git
+cd MINOR-PROJECT
+```
+
+### Step 2: Backend
+
 ```powershell
-# From the project root
 cd backend
 copy .env.example .env
-# Edit .env and add your GEMINI_API_KEY if you want AI summaries
+# Add your GEMINI_API_KEY in .env if you want AI summaries (optional)
 python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### 2. Frontend
+### Step 3: Frontend
+
 ```powershell
 cd frontend
 npm install
-npm run dev        # http://localhost:5173
+npm run dev          # http://localhost:5173
 ```
-Or build and serve together with the backend (single origin on :8000):
+
+Or build and let the backend serve it (single origin on :8000):
+
 ```powershell
 cd frontend
-npm run build
-# The backend serves /frontend/dist automatically
+npm run build        # backend serves /frontend/dist automatically
 ```
 
-### 3. Access
-- **Application**: http://127.0.0.1:8000
-- **API docs**: http://127.0.0.1:8000/docs
-- **Accounts**: use **Create an account** on the login screen (a default admin is
-  seeded for local development; no credentials are published here)
+### Step 4: Access
 
-## Project Structure
-```
-MINOR_PROJECT/
-├── backend/                 # FastAPI forensic engine
-│   ├── app/
-│   │   ├── main.py          # App entry, DB seeding, SPA fallback
-│   │   ├── config.py        # Settings (env-driven, secrets never hardcoded)
-│   │   ├── database.py      # SQLAlchemy engine/session
-│   │   ├── models.py        # SQLAlchemy models
-│   │   ├── schemas.py       # Pydantic schemas
-│   │   ├── security.py      # JWT create/decode
-│   │   ├── auth.py          # bcrypt password hashing
-│   │   ├── deps.py          # get_current_user, require_role
-│   │   ├── routers/         # auth, cases, evidence, anti-trace, threat-replay, investigation, audit
-│   │   ├── services/        # evidence, anti-trace, threat-replay, ai (Gemini)
-│   │   └── utils/           # file_handler, hash_utils, metadata_extractor, doc_text
-│   ├── requirements.txt
-│   └── .env.example
-├── frontend/                # React + Vite + Tailwind
-│   ├── public/              # logo.png, logo-mark.png (favicon)
-│   ├── src/
-│   │   ├── App.jsx          # Routing + layout (sidebar/topbar)
-│   │   ├── services/api.js  # Axios API client
-│   │   ├── context/         # AuthContext, ThemeContext
-│   │   ├── components/      # DocumentViewer, CookieConsent, EmptyState, ...
-│   │   ├── pages/           # Login, Register, Dashboard, Cases, Evidence, AntiTrace, ...
-│   │   └── index.css        # 4 CSS-variable themes
-│   └── dist/                # Production build (drag-and-drop deployable)
-├── Forensic_Case_Studies/    # 10 DOCX case studies + Master_Index + TESTING_REPORT.md
-├── docs/                    # ARCHITECTURE, API, INSTALLATION, SECURITY, TESTING, DEPLOYMENT
-├── test_documents.py        # Offline parser tests (13 sections, graph)
-├── test_api.py              # Local API tests
-├── test_live.py             # End-to-end against the deployed backend (seeds 10 docs)
-├── check_live.py            # Read-only live data integrity check
-├── sweep_api.py             # API sweep: every endpoint exercised against the live backend
-├── _smoke/                  # Playwright audits: route console/network + 22-flow interaction run
-└── storage/                 # Private evidence working copies (dev)
-```
+- **Application:** http://127.0.0.1:8000
+- **API docs:** http://127.0.0.1:8000/docs
+- **Health:** http://127.0.0.1:8000/health
+- **Accounts:** use **Create an account** on the login screen (a default admin is seeded for local development; no credentials are published anywhere)
 
-## Forensic Principles (Security)
-1. **Original evidence is never modified** — uploads are stored as working copies.
-2. **Chain of custody** — every action is audit-logged with user, timestamp, and resource.
-3. **Private storage** — evidence stored privately (local dev → Cloudflare R2 in prod).
-4. **No binary execution** — metadata extraction is filesystem-level only; suspicious binaries are never executed.
-5. **AI separated from verified findings** — Gemini summaries are clearly labeled as AI-assisted, never admissible as verified forensic evidence.
-6. **No secrets in frontend** — GEMINI_API_KEY and R2 credentials live only in backend `.env`, never committed.
-7. **No credentials on the login screen** — accounts are created through registration, never advertised in the UI.
+## 🧪 10. Testing and Verification
 
-## Case Studies & Testing
+Every check below runs against the **live production deployment**.
 
-10 fictional case studies live in `Forensic_Case_Studies/` (DOCX) with a master index and a
-results table in `Forensic_Case_Studies/TESTING_REPORT.md`.
+| Suite | Tool | Result |
+|-------|------|--------|
+| Offline case-study parsing | `test_documents.py` | 10/10 documents · 13 sections · findings + graph |
+| Local API round-trip | `test_api.py` | auth, cases, evidence, content — pass |
+| Live API endpoint sweep | `sweep_api.py` | **17/17 endpoints OK** |
+| Route audit (console/network) | `_smoke/route_audit.js` | **9/9 routes clean · 0 console errors** |
+| Interaction audit (full journeys) | `_smoke/interact_audit.js` | **22/22 flows PASS · 0 console errors** |
+| Mobile audit 390×844 | `_smoke/mobile_audit.js` | **5/5 PASS · 0 console errors** |
+| Live data integrity | `check_live.py` | **10/10 documents live** |
+| Secret/credential scan | bundle + repo grep | clean — no keys, no passwords |
 
 ```powershell
 # Offline: parse all 10 documents (13 sections + findings + graph)
 python test_documents.py
-
-# Local API round-trip
-python test_api.py
 
 # Deployed backend end-to-end (login -> case -> upload 10 -> content check)
 python test_live.py
 
 # Read-only integrity check of the deployed data
 python check_live.py
+
+# API sweep + Playwright audits
+python sweep_api.py
+node _smoke/route_audit.js
+node _smoke/interact_audit.js
+node _smoke/mobile_audit.js
 ```
 
 > **Render note:** every git push redeploys the backend and wipes the free-tier SQLite DB.
-> The API now **re-seeds itself at startup** (`seed_case_studies` in `backend/app/main.py`):
-> on an empty database it recreates the demo case and re-ingests the 10 case-study documents
-> automatically. `python check_live.py` confirms it (`DATA INTACT: 10/10`); `python test_live.py`
-> is only needed to top up a partially-seeded database.
+> The API **re-seeds itself at startup** (`seed_case_studies` in `backend/app/main.py`):
+> on an empty database it recreates the demo case and re-ingests the 10 case-study
+> documents automatically — verified live with a per-boot id in `/health`.
 
-## Deployment (Netlify + Render)
-The frontend deploys to **Netlify** as a static site; the FastAPI backend runs on
-**Render** (or any Python host). Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
-
-**Current deployments**
+## 🌐 11. Deployment
 
 | Piece | URL |
 |-------|-----|
-| Backend API | `https://evidencefusion-api-6ggi.onrender.com` |
 | Frontend | `https://minor-project-8i9f.netlify.app` |
+| Backend API | `https://evidencefusion-api-6ggi.onrender.com` |
+| Repository | `https://github.com/forensicscyber13-hue/MINOR-PROJECT` |
 
-### Verification status
+- **Frontend → Netlify:** `netlify.toml` auto-configures build, SPA redirect, security headers and `VITE_API_BASE_URL`.
+- **Backend → Render:** `render.yaml` provisions uvicorn with a `/health` boot-id check.
+- Add each new Netlify domain to Render's `ALLOWED_ORIGINS` (comma-separated), otherwise CORS blocks login.
+- `VITE_*` variables are baked in at build time → redeploy after changing them.
+- Netlify cannot run FastAPI — it hosts the static React build only.
 
-| Check | Result |
-|-------|--------|
-| API endpoint sweep (`sweep_api.py`) | 17/17 endpoints OK |
-| Route audit (`_smoke/route_audit.js`) | 9/9 routes, 0 console errors, 0 failed requests |
-| Interaction audit (`_smoke/interact_audit.js`) | 22/22 flows PASS (login, cases, upload, viewer, anti-trace, threat replay, graph, AI summary, audit, settings incl. API keys/preferences, themes, register, reset, contact, public pages, 404) |
-| Case-study data (`check_live.py`) | 10/10 documents, 13 sections each, auto-restored after every deploy |
+Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
-```bash
-# 1. Push to GitHub
-git push origin main
+## 🗺️ 12. Development Roadmap
 
-# 2. BACKEND — Render dashboard -> New -> Blueprint -> this repo
-#    render.yaml provisions it (uvicorn + /health check).
-#    Environment -> set ALLOWED_ORIGINS=https://your-site.netlify.app
-#                  and GEMINI_API_KEY=<your key>
-#    Copy the service URL, e.g. https://evidencefusion-api-6ggi.onrender.com
+- [X] Problem analysis and requirements
+- [X] FastAPI backend (auth, RBAC, cases, evidence, audit)
+- [X] Evidence ingestion with SHA-256/512 working-copy model
+- [X] 10 forensic case studies with 13-section parsing
+- [X] AntiTrace integrity verification + metadata anomaly detection
+- [X] ThreatReplay timeline + MITRE ATT&CK mapping
+- [X] EvidenceFusion correlation engine + Cytoscape graphs
+- [X] AI investigation summaries (server-side Gemini)
+- [X] React frontend with 4 themes, all pages and states
+- [X] Full auth lifecycle (register, reset, verify, delete account)
+- [X] Cookie consent without dark patterns
+- [X] Privacy / terms / refund / contact / team pages + custom 404
+- [X] Mobile-responsive layout (390 px) with drawer navigation
+- [X] Chain-of-custody audit log UI
+- [X] Automated QA: 17 API + 9 routes + 22 interactions + 5 mobile checks
+- [X] Auto-seeding backend (demo data restores itself after every deploy)
+- [X] Netlify + Render deployment, GitHub-published source
+- [X] Final submission report (HTML + A4 PDF)
 
-# 3. FRONTEND — Netlify -> Add new site -> Import an existing project
-#    (netlify.toml auto-configures: base=frontend, publish=frontend/dist,
-#     VITE_API_BASE_URL=https://evidencefusion-api-6ggi.onrender.com)
-#    Alternative: drag-and-drop the prebuilt frontend/dist folder (no env needed).
-#    NOTE: VITE_* vars are baked in at build time -> redeploy after changing.
+## 🔮 13. Future Enhancements
 
-# 4. IMPORTANT: add your new Netlify domain to Render's ALLOWED_ORIGINS
-#    (comma-separated), otherwise CORS blocks login with HTTP 400.
+- Cloudflare R2 storage switch for production-scale evidence objects.
+- PostgreSQL migration for multi-user durability beyond the demo database.
+- Email delivery for verification/reset links (SMTP or Cloudflare Email Workers).
+- Hybrid search over evidence (keyword + semantic) for large corpora.
+- Multi-case dashboard analytics and cross-case correlation.
+- Exportable, signed court-ready PDF reports from the audit trail.
+- WebAuthn / 2FA for investigator accounts.
 
-# 5. Re-deploy the Netlify site and open the URL.
-```
+## 👥 14. Contributors
 
-`netlify.toml` includes the SPA redirect (deep links such as `/dashboard`
-survive refresh) plus security headers and immutable asset caching.
-If `VITE_API_BASE_URL` is unset, the login form reports
-*"API base URL is not configured"* instead of failing silently.
+- **[forensicscyber13-hue](https://github.com/forensicscyber13-hue)** — Full-stack design, development and end-to-end verification (FastAPI backend, forensic engines, React frontend, CI/CD, automated QA).
 
-> Netlify cannot run FastAPI — it hosts the static React build only.
-> The Python backend must run on a Python-capable host.
+## 📄 15. License
 
-## Documentation
-- `docs/ARCHITECTURE.md` — System architecture
-- `docs/API.md` — Endpoint reference
-- `docs/INSTALLATION.md` — Setup guide
-- `docs/SECURITY.md` — Security model
-- `docs/TESTING.md` — Test procedures
-- `docs/DEPLOYMENT.md` — Netlify + Cloudflare deployment guide
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
 
-## License
-MIT — see LICENSE
+---
+<p align="center">
+  <b>EvidenceFusion AI — From Raw Evidence to Courtroom-Ready Truth.</b>
+  <br/>
+  Built with React, FastAPI and Python.
+</p>
