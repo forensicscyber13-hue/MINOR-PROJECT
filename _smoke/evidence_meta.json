@@ -1,0 +1,112 @@
+[
+  {
+    "evidence_id": 1,
+    "filename": "FC-2026-001_homicide-of-a-night-shift-supervisor-at-a-riverside-warehouse.docx",
+    "size_kb": 40.7,
+    "sha256": "2f7c46ecb2b0a80525a2ace0fab09a772023aef7c0c38ba94a0b6389c8acc176",
+    "case_id": "FC-2026-001",
+    "title": "Homicide of a Night-Shift Supervisor at a Riverside Warehouse",
+    "category": "Murder Investigation",
+    "sections": 13,
+    "findings": 7
+  },
+  {
+    "evidence_id": 2,
+    "filename": "FC-2026-002_ransomware-infiltration-of-a-regional-hospital-network.docx",
+    "size_kb": 40.2,
+    "sha256": "38222207552b3d19b1e3595dbcf89860bb3d67d99ee4c2f6ec0780aaccd0e0e8",
+    "case_id": "FC-2026-002",
+    "title": "Ransomware Infiltration of a Regional Hospital Network",
+    "category": "Cybercrime and Digital Evidence",
+    "sections": 13,
+    "findings": 7
+  },
+  {
+    "evidence_id": 3,
+    "filename": "FC-2026-003_deleted-message-recovery-in-an-extortion-investigation.docx",
+    "size_kb": 39.8,
+    "sha256": "b29d1de2bee57d04df7f47ed32493aee1b8332aff9bce7c927bff84b60c11a1c",
+    "case_id": "FC-2026-003",
+    "title": "Deleted Message Recovery in an Extortion Investigation",
+    "category": "Mobile Phone Forensic Investigation",
+    "sections": 13,
+    "findings": 7
+  },
+  {
+    "evidence_id": 4,
+    "filename": "FC-2026-004_embezzlement-through-fictitious-vendor-accounts.docx",
+    "size_kb": 39.9,
+    "sha256": "eb1a446ecf70737cab57d950cae03a3bcd3319a5556fb0fbd61f19dac4af4920",
+    "case_id": "FC-2026-004",
+    "title": "Embezzlement Through Fictitious Vendor Accounts",
+    "category": "Financial Fraud Investigation",
+    "sections": 13,
+    "findings": 7
+  },
+  {
+    "evidence_id": 5,
+    "filename": "FC-2026-005_latent-fingerprint-identification-on-a-safe-burglary.docx",
+    "size_kb": 39.9,
+    "sha256": "55e30210795a42a8d8e697c97c567c8c1cf8e8b63fa41510569f374c82ab053d",
+    "case_id": "FC-2026-005",
+    "title": "Latent Fingerprint Identification on a Safe Burglary",
+    "category": "Fingerprint Identification",
+    "sections": 13,
+    "findings": 9
+  },
+  {
+    "evidence_id": 6,
+    "filename": "FC-2026-006_blunt-force-trauma-reconstruction-in-a-domestic-homicide.docx",
+    "size_kb": 40.1,
+    "sha256": "f116b2c5bcc1fd5e970f7fe7a1d5cacc55c2348cb983824708d648435485ed14",
+    "case_id": "FC-2026-006",
+    "title": "Blunt-Force Trauma Reconstruction in a Domestic Homicide",
+    "category": "Bloodstain Pattern Analysis",
+    "sections": 13,
+    "findings": 8
+  },
+  {
+    "evidence_id": 7,
+    "filename": "FC-2026-007_forged-land-title-deeds-in-a-property-fraud-ring.docx",
+    "size_kb": 39.9,
+    "sha256": "42d4d4f97e328cd5b8e9869294a586fc18202a60cfd91cd8ba2d387b6e4ed186",
+    "case_id": "FC-2026-007",
+    "title": "Forged Land-Title Deeds in a Property Fraud Ring",
+    "category": "Document Forgery",
+    "sections": 13,
+    "findings": 7
+  },
+  {
+    "evidence_id": 8,
+    "filename": "FC-2026-008_clandestine-synthesis-laboratory-in-an-abandoned-farmhouse.docx",
+    "size_kb": 40.0,
+    "sha256": "0878907580a0a2d729b134119b598de5a1799b0d0a73302f56f1c1dbd10675d8",
+    "case_id": "FC-2026-008",
+    "title": "Clandestine Synthesis Laboratory in an Abandoned Farmhouse",
+    "category": "Drug and Chemical Analysis",
+    "sections": 13,
+    "findings": 8
+  },
+  {
+    "evidence_id": 9,
+    "filename": "FC-2026-009_sexual-assault-forensic-medical-kit-examination.docx",
+    "size_kb": 40.1,
+    "sha256": "e7e8a3c4896abaac328fe2ac69964c2dc7433affc222f37b26a94ad75ec58077",
+    "case_id": "FC-2026-009",
+    "title": "Sexual Assault Forensic Medical Kit Examination",
+    "category": "Sexual Assault Evidence Examination",
+    "sections": 13,
+    "findings": 8
+  },
+  {
+    "evidence_id": 10,
+    "filename": "FC-2026-010_fatal-two-vehicle-collision-at-a-rural-intersection.docx",
+    "size_kb": 40.2,
+    "sha256": "ec272d86039960de85e730b0d0567e39df03760135ebd7baf603be7dc34664e9",
+    "case_id": "FC-2026-010",
+    "title": "Fatal Two-Vehicle Collision at a Rural Intersection",
+    "category": "Road Accident and Forensic Reconstruction",
+    "sections": 13,
+    "findings": 9
+  }
+]
