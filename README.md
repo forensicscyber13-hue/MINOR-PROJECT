@@ -40,7 +40,7 @@ EvidenceFusion AI addresses this by combining ingestion, verification, correlati
 | Case Study Parsing | 10 forensic case studies (FC-2026-001…010), 13 sections each, with findings and graphs. |
 | Document Viewer | Read reports in-app with Overview / Full Document / Relationship Graph / Raw Text tabs. |
 | Entity Correlation | Entity extraction + Cytoscape relationship graph with Re-correlate. |
-| Timeline Reconstruction | ThreatReplay event timeline with MITRE ATT&CK mapping and Plotly visualization. |
+| Timeline Reconstruction | ThreatReplay event timeline with MITRE ATTACK mapping and Plotly visualization. |
 | AI Investigation Summaries | Gemini-powered summaries, labelled AI-assisted, server-side key only. |
 | Chain of Custody | Immutable audit log of every action (who, what, when, which resource). |
 | Full Auth Lifecycle | Register, login/logout, password reset, email verification, delete account, data-deletion request. |
@@ -69,7 +69,7 @@ EvidenceFusion AI addresses this by combining ingestion, verification, correlati
 - Named Entity Recognition and Relationship Extraction
 - Graph-Based Correlation (nodes = evidence/entities/findings/techniques)
 - Incident Timeline Reconstruction
-- MITRE ATT&CK Technique Mapping
+- MITRE ATTACK Technique Mapping
 - Retrieval-grounded, Labeled AI Summaries (RAG-style, server-side)
 - JWT Authentication, RBAC and bcrypt Password Hashing
 - Pydantic Validation, SQLAlchemy ORM, REST API Design
@@ -92,7 +92,7 @@ The platform follows an ingest-once, verify-always architecture with three integ
 
 1. The investigator selects a case and its evidence.
 2. **EvidenceFusion** builds the correlation graph (Cytoscape).
-3. **ThreatReplay** reconstructs the timeline and maps MITRE ATT&CK techniques.
+3. **ThreatReplay** reconstructs the timeline and maps MITRE ATTACK techniques.
 4. **AntiTrace** re-verifies integrity and surfaces metadata anomalies.
 5. **Gemini** produces an AI-assisted summary, clearly labelled as such.
 6. Every step is written to the **chain-of-custody audit log**.
@@ -121,7 +121,7 @@ The platform follows an ingest-once, verify-always architecture with three integ
         v             v             v                v
    ANTI-TRACE    EVIDENCEFUSION   THREATREPLAY   AI SUMMARY
    integrity     relationship     timeline +     (Gemini,
-   re-verify     graph (Cytoscape) MITRE ATT&CK   labelled)
+   re-verify     graph (Cytoscape) MITRE ATTACK   labelled)
         |             |             |                |
         +-------------+-------------+----------------+
                                   |
@@ -305,7 +305,7 @@ Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - [X] Evidence ingestion with SHA-256/512 working-copy model
 - [X] 10 forensic case studies with 13-section parsing
 - [X] AntiTrace integrity verification + metadata anomaly detection
-- [X] ThreatReplay timeline + MITRE ATT&CK mapping
+- [X] ThreatReplay timeline + MITRE ATTACK mapping
 - [X] EvidenceFusion correlation engine + Cytoscape graphs
 - [X] AI investigation summaries (server-side Gemini)
 - [X] React frontend with 4 themes, all pages and states
@@ -329,11 +329,7 @@ Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - Exportable, signed court-ready PDF reports from the audit trail.
 - WebAuthn / 2FA for investigator accounts.
 
-## 👥 14. Contributors
-
-- **[forensicscyber13-hue](https://github.com/forensicscyber13-hue)** — Full-stack design, development and end-to-end verification (FastAPI backend, forensic engines, React frontend, CI/CD, automated QA).
-
-## 📄 15. License
+## 📄 14. License
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
 
