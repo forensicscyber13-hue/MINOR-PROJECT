@@ -12,7 +12,7 @@ import sys
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 import docx
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_ALIGN_PARAGRAPH as _W
 from docx.shared import Inches, Pt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1190,7 +1190,23 @@ def is_code_para(p):
 
 
 def polish():
-    # 1. remove spacer empties; keep page-break paragraphs and code blanks
+    # 1a. a page break inside an EMPTY paragraph can spill onto a fresh page
+    #     and then break again -> blank page. Move the break to the following
+    #     paragraph as "page break before" (never produces blank pages).
+    from docx.text.paragraph import Paragraph
+    for p in list(doc.paragraphs):
+        if p.text.strip() or has_drawing(p) or not has_page_break(p):
+            continue
+        nxt = p._p.getnext()
+        while nxt is not None and not nxt.tag.endswith("}p"):
+            nxt = nxt.getnext()
+        if nxt is None:
+            continue
+        par = Paragraph(nxt, doc)
+        par.paragraph_format.page_break_before = True
+        delete_para(p)
+
+    # 1b. remove remaining spacer empties; keep code blanks
     removed = 0
     for p in list(doc.paragraphs):
         if p.text.strip() or has_drawing(p) or has_page_break(p) or is_code_para(p):
@@ -1214,6 +1230,25 @@ def polish():
             p.paragraph_format.space_before = Pt(12)
             p.paragraph_format.space_after = Pt(3)
             p.paragraph_format.keep_with_next = True
+
+    # 2b. alignment: body text justified; TOC/figure/table lists, code and
+    #     table captions stay left (justify stretches lines broken by <br>)
+    for p in doc.paragraphs:
+        if p.style.name != "Normal":
+            continue
+        t = p.text.strip()
+        if not t or has_drawing(p) or is_code_para(p):
+            continue
+        if "\n" in p.text:                       # TOC / LOF / LOT lists
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            continue
+        if CAP_FIG.match(t) or CAP_TBL.match(t):  # captions
+            continue
+        if p.paragraph_format.first_line_indent is not None:  # references
+            continue
+        if p.alignment == WD_ALIGN_PARAGRAPH.CENTER:          # cover lines
+            continue
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
 
     # 3. headings stay with their first paragraph
     for p in doc.paragraphs:
