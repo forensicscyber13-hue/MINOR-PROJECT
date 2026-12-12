@@ -68,6 +68,10 @@ frontend/.env.local
 # Local tooling / scratch (not part of delivery)
 _logo_candidates/
 _smoke/node_modules/
+_smoke/preview.htm
+_smoke/preview_files/
+_smoke/preview_shots/
+_smoke/template_dump.txt
 
 # OS
 .DS_Store

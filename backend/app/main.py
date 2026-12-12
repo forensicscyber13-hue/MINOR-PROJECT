@@ -278,4 +278,6 @@ BOOT_ID = uuid.uuid4().hex[:12]
 
 @app.get("/health")
 def health():
+    # boot_id lets any client confirm that a fresh deploy (and therefore the
+    # startup auto-seed) has actually happened after a push to main
     return {"status": "healthy", "boot_id": BOOT_ID}
