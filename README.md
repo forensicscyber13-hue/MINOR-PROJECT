@@ -106,6 +106,8 @@ MINOR_PROJECT/
 ├── test_api.py              # Local API tests
 ├── test_live.py             # End-to-end against the deployed backend (seeds 10 docs)
 ├── check_live.py            # Read-only live data integrity check
+├── sweep_api.py             # API sweep: every endpoint exercised against the live backend
+├── _smoke/                  # Playwright audits: route console/network + 22-flow interaction run
 └── storage/                 # Private evidence working copies (dev)
 ```
 
@@ -138,8 +140,10 @@ python check_live.py
 ```
 
 > **Render note:** every git push redeploys the backend and wipes the free-tier SQLite DB.
-> Re-seed afterwards with `python test_live.py`, then confirm with `python check_live.py`
-> (`DATA INTACT: 10/10`).
+> The API now **re-seeds itself at startup** (`seed_case_studies` in `backend/app/main.py`):
+> on an empty database it recreates the demo case and re-ingests the 10 case-study documents
+> automatically. `python check_live.py` confirms it (`DATA INTACT: 10/10`); `python test_live.py`
+> is only needed to top up a partially-seeded database.
 
 ## Deployment (Netlify + Render)
 The frontend deploys to **Netlify** as a static site; the FastAPI backend runs on
@@ -150,7 +154,16 @@ The frontend deploys to **Netlify** as a static site; the FastAPI backend runs o
 | Piece | URL |
 |-------|-----|
 | Backend API | `https://evidencefusion-api-6ggi.onrender.com` |
-| Frontend | Netlify (import this repo, or drag-drop `frontend/dist`) |
+| Frontend | `https://minor-project-8i9f.netlify.app` |
+
+### Verification status
+
+| Check | Result |
+|-------|--------|
+| API endpoint sweep (`sweep_api.py`) | 17/17 endpoints OK |
+| Route audit (`_smoke/route_audit.js`) | 9/9 routes, 0 console errors, 0 failed requests |
+| Interaction audit (`_smoke/interact_audit.js`) | 22/22 flows PASS (login, cases, upload, viewer, anti-trace, threat replay, graph, AI summary, audit, settings incl. API keys/preferences, themes, register, reset, contact, public pages, 404) |
+| Case-study data (`check_live.py`) | 10/10 documents, 13 sections each, auto-restored after every deploy |
 
 ```bash
 # 1. Push to GitHub
