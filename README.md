@@ -24,7 +24,7 @@ EvidenceFusion AI addresses this by combining ingestion, verification, correlati
 - Compute strong hashes (SHA-256 / SHA-512) at ingest and re-verify them on demand.
 - Extract structured case-study content: 13 required sections, findings, evidence items.
 - Identify entities and correlate them into a relationship graph.
-- Reconstruct incident timelines and map attack patterns to MITRE ATT&CK.
+- Reconstruct incident timelines and map attack patterns to MITRE ATTACK.
 - Generate AI-assisted investigation summaries, clearly separated from verified findings.
 - Record every action in a chain-of-custody audit log with user, timestamp and resource.
 - Enforce authentication and role-based access control (admin / investigator / viewer).
