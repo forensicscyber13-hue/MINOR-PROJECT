@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { ShieldCheck, Cookie } from 'lucide-react'
 
 const CONSENT_KEY = 'evidencefusion-cookie-consent'
@@ -10,6 +10,9 @@ const ANALYTICS_KEY = 'evidencefusion-cookie-analytics'
  * - The outer wrapper is `pointer-events-none`, so the banner never blocks
  *   the page behind it (previously the full-screen overlay swallowed every
  *   click, e.g. the Sign In button, until the visitor found "Accept").
+ * - While visible it adds `cookie-pending` to <html>: on small screens the
+ *   card occupies the bottom ~300px, so centered auth forms shift to the
+ *   top (see index.css) instead of trapping their submit button underneath.
  * - "Manage settings" opens real choices: essential cookies are always on,
  *   analytics are opt-in (off by default) — no dark patterns.
  */
@@ -20,6 +23,13 @@ export default function CookieConsent() {
   })
   const [view, setView] = useState('banner') // 'banner' | 'settings'
   const [analytics, setAnalytics] = useState(false)
+
+  useEffect(() => {
+    const root = document.documentElement
+    if (shown) root.classList.add('cookie-pending')
+    else root.classList.remove('cookie-pending')
+    return () => root.classList.remove('cookie-pending')
+  }, [shown])
 
   const finish = (allowAnalytics) => {
     if (typeof localStorage !== 'undefined') {

@@ -36,7 +36,7 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-4">
+    <div className="auth-page min-h-screen bg-[var(--bg)] flex items-center justify-center px-4">
       <div className="w-full max-w-2xl">
         {/* Progress */}
         <div className="mb-8">

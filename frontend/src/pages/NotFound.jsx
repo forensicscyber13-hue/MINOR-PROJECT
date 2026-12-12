@@ -10,7 +10,7 @@ export default function NotFound({ standalone = false }) {
     <div
       className={
         standalone
-          ? 'min-h-screen bg-[var(--bg)] flex items-center justify-center px-4'
+          ? 'auth-page min-h-screen bg-[var(--bg)] flex items-center justify-center px-4'
           : 'flex items-center justify-center py-16 px-2'
       }
     >

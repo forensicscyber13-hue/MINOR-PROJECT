@@ -396,3 +396,21 @@
   .bg-warn-soft { background-color: var(--warn-soft); }
   .bg-info-soft { background-color: var(--info-soft); }
 }
+
+/* ---------------------------------------------------------------------------
+   Cookie banner clearance (mobile).
+   While the banner is visible, <html> carries .cookie-pending (set by
+   CookieConsent). On small screens the banner card occupies the bottom
+   ~300px of the viewport, which used to sit exactly on top of the centered
+   auth forms — the Sign In / Create account button was untappable. Anchor
+   those forms to the top with bottom padding so the primary action always
+   stays above the banner. Desktop (>=640px) keeps its centered layout: the
+   wider/shorter banner never reaches the form there.
+--------------------------------------------------------------------------- */
+@media (max-width: 639px) {
+  html.cookie-pending .auth-page {
+    align-items: flex-start;
+    padding-top: 6vh;
+    padding-bottom: 330px;
+  }
+}
