@@ -75,6 +75,8 @@ _smoke/template_dump.txt
 _smoke/ppt_dump.txt
 _smoke/ppt_shots/
 _smoke/ppt_hires/
+_smoke/graph_shots/
+_smoke/view/
 
 # OS
 .DS_Store
