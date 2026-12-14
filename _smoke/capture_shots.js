@@ -23,7 +23,9 @@ const FIGS = path.resolve(__dirname, 'figs');
   await page.fill('input[placeholder="Enter your password"]', 'Admin@123');
   await page.click('button[type=submit]');
   await page.waitForURL('**/dashboard', { timeout: 45000 });
-  await page.waitForTimeout(2500);
+  // The dashboard fans out to per-case verify-all; give the stats time to
+  // resolve so the figure shows real numbers instead of loading skeletons.
+  await page.waitForTimeout(7000);
   await page.screenshot({ path: path.join(FIGS, 'fig5_dashboard.png') });
   console.log('shot: dashboard');
 

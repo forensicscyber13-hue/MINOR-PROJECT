@@ -186,7 +186,12 @@ async def spa_fallback(request: Request, call_next):
 
 @app.on_event("startup")
 def seed_default_users():
-    """Seed a default admin and investigator for local development."""
+    """Seed the demo accounts (admin, investigator, viewer) at boot.
+
+    Not just for local development: seed_case_studies() below depends on the
+    admin account existing, so production containers seed these too whenever
+    Render's ephemeral disk comes up empty. Existing users are never touched.
+    """
     db = next(get_db())
     try:
         if not db.query(models.User).filter(models.User.username == "admin").first():
