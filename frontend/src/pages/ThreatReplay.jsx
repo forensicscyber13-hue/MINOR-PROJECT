@@ -1,8 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { Activity, AlertTriangle, FolderOpen, RefreshCw } from 'lucide-react'
 import { threatReplayAPI, casesAPI } from '../services/api'
 import { errorMessage } from '../utils/errors'
-import Plot from 'react-plotly.js'
+
+// plotly.js is ~4.7 MB. The chart only renders when the timeline actually has
+// events, so load it on demand instead of with the page chunk — cases with an
+// empty timeline (the seeded default) never pay for it.
+const Plot = lazy(() => import('react-plotly.js'))
 
 export default function ThreatReplay() {
   const [cases, setCases] = useState([])
@@ -239,11 +243,20 @@ export default function ThreatReplay() {
                       No timeline events yet. Add events from the panel on the left.
                     </div>
                   ) : (
-                    <Plot
-                      data={[{ x: timeline.events.map((e) => e.timestamp), y: timeline.events.map((e, i) => i + 1), type: 'scatter', mode: 'lines+markers+text', text: timeline.events.map((e) => e.event_type), textposition: 'top center', line: { color: '#38bdf8' }, marker: { size: 8 } }]}
-                      layout={{ title: 'Incident Timeline', paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#cbd5e1', family: 'Inter' }, xaxis: { title: 'Timestamp', gridcolor: '#334155' }, yaxis: { title: 'Event #', gridcolor: '#334155', tickmode: 'array', tickvals: timeline.events.map((e, i) => i + 1), ticktext: timeline.events.map((e) => e.event_type) }, height: 300, margin: { t: 40, b: 40, l: 80, r: 40 } }}
-                      useResizeHandler={true}
-                    />
+                    <Suspense
+                      fallback={
+                        <div className="space-y-3 animate-pulse" aria-hidden="true">
+                          <div className="h-4 w-40 rounded bg-[var(--surface-2)]" />
+                          <div className="h-56 rounded-lg bg-[var(--surface-2)]" />
+                        </div>
+                      }
+                    >
+                      <Plot
+                        data={[{ x: timeline.events.map((e) => e.timestamp), y: timeline.events.map((e, i) => i + 1), type: 'scatter', mode: 'lines+markers+text', text: timeline.events.map((e) => e.event_type), textposition: 'top center', line: { color: '#38bdf8' }, marker: { size: 8 } }]}
+                        layout={{ title: 'Incident Timeline', paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#cbd5e1', family: 'Inter' }, xaxis: { title: 'Timestamp', gridcolor: '#334155' }, yaxis: { title: 'Event #', gridcolor: '#334155', tickmode: 'array', tickvals: timeline.events.map((e, i) => i + 1), ticktext: timeline.events.map((e) => e.event_type) }, height: 300, margin: { t: 40, b: 40, l: 80, r: 40 } }}
+                        useResizeHandler={true}
+                      />
+                    </Suspense>
                   )}
                 </div>
               </div>

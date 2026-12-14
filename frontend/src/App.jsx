@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { LogOut, User, LayoutDashboard, File, FileText, ClipboardList, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
@@ -6,30 +6,34 @@ import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
 import CookieConsent from './components/CookieConsent'
 import ThemeSwitcher from './components/ThemeSwitcher'
+import { PageLoading } from './components/Loading'
+import { warmApi } from './services/api'
 
-// Pages
-import Login from './pages/Login'
-import Register from './pages/Register'
-import PasswordReset from './pages/PasswordReset'
-import VerifyEmail from './pages/VerifyEmail'
-import Dashboard from './pages/Dashboard'
-import Cases from './pages/Cases'
-import Evidence from './pages/Evidence'
-import AntiTrace from './pages/AntiTrace'
-import ThreatReplay from './pages/ThreatReplay'
-import EvidenceFusion from './pages/EvidenceFusion'
-import Investigation from './pages/Investigation'
-import Audit from './pages/Audit'
-import Onboarding from './pages/Onboarding'
-import SettingsPage from './pages/Settings'
-import DeleteAccount from './pages/DeleteAccount'
-import DataDeletion from './pages/DataDeletion'
-import Privacy from './pages/Privacy'
-import Terms from './pages/Terms'
-import Refund from './pages/Refund'
-import Contact from './pages/Contact'
-import Team from './pages/Team'
-import NotFound from './pages/NotFound'
+// Pages — lazy so the first paint only downloads the shell. Each route's
+// chunk (and its heavy libs: cytoscape for the graph, plotly for the
+// timeline) arrives when the user actually opens that page.
+const Login = lazy(() => import('./pages/Login'))
+const Register = lazy(() => import('./pages/Register'))
+const PasswordReset = lazy(() => import('./pages/PasswordReset'))
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Cases = lazy(() => import('./pages/Cases'))
+const Evidence = lazy(() => import('./pages/Evidence'))
+const AntiTrace = lazy(() => import('./pages/AntiTrace'))
+const ThreatReplay = lazy(() => import('./pages/ThreatReplay'))
+const EvidenceFusion = lazy(() => import('./pages/EvidenceFusion'))
+const Investigation = lazy(() => import('./pages/Investigation'))
+const Audit = lazy(() => import('./pages/Audit'))
+const Onboarding = lazy(() => import('./pages/Onboarding'))
+const SettingsPage = lazy(() => import('./pages/Settings'))
+const DeleteAccount = lazy(() => import('./pages/DeleteAccount'))
+const DataDeletion = lazy(() => import('./pages/DataDeletion'))
+const Privacy = lazy(() => import('./pages/Privacy'))
+const Terms = lazy(() => import('./pages/Terms'))
+const Refund = lazy(() => import('./pages/Refund'))
+const Contact = lazy(() => import('./pages/Contact'))
+const Team = lazy(() => import('./pages/Team'))
+const NotFound = lazy(() => import('./pages/NotFound'))
 
 const AuthLoader = () => (
   <div className="flex flex-col items-center justify-center min-h-screen bg-[var(--bg)]">
@@ -149,7 +153,13 @@ const Sidebar = ({ open, onClose }) => {
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+        <nav
+          className="flex-1 p-3 space-y-1 overflow-y-auto"
+          // Hovering/focusing the menu hints the backend to wake up before
+          // the click lands (no-op when the API is already warm).
+          onPointerEnter={warmApi}
+          onFocusCapture={warmApi}
+        >
           <p className="px-3.5 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-widest text-[var(--text-muted)]">
             Investigation
           </p>
@@ -275,7 +285,11 @@ const AppLayout = () => {
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <main id="main-content" className="app-main" tabIndex={-1}>
         <div className="px-4 sm:px-6 lg:px-8 py-6 lg:py-8 max-w-[1600px] mx-auto">
-          <Outlet />
+          {/* Nearest boundary for protected routes: the shell (topbar/sidebar)
+              stays mounted while the route chunk downloads. */}
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>
@@ -283,13 +297,22 @@ const AppLayout = () => {
 }
 
 export default function App() {
+  // Wake the API as soon as the SPA boots: Render's free tier sleeps after
+  // idle, and this overlap saves the cold start from the first click.
+  useEffect(() => {
+    warmApi()
+  }, [])
+
   return (
     <ThemeProvider>
       <AuthProvider>
         <CookieConsent />
         <BrowserRouter>
           <div className="min-h-screen bg-[var(--bg)]">
-            <Routes>
+            {/* Outer boundary: public pages + the very first paint show the
+                full-screen loader while their chunk arrives. */}
+            <Suspense fallback={<AuthLoader />}>
+              <Routes>
               {/* Public routes */}
               <Route path="/login" element={<Public><Login /></Public>} />
               <Route path="/register" element={<Public><Register /></Public>} />
@@ -322,6 +345,7 @@ export default function App() {
                   visitors get the real 404 page instead of a login redirect. */}
               <Route path="*" element={<NotFound standalone />} />
             </Routes>
+            </Suspense>
           </div>
         </BrowserRouter>
       </AuthProvider>

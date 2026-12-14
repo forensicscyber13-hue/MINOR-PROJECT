@@ -3,6 +3,18 @@ import axios from 'axios'
 const baseURL = import.meta.env.VITE_API_BASE_URL || ''
 const api = axios.create({ baseURL })
 
+/* Wake the backend once per minute: Render's free tier sleeps after idle and
+   a cold start costs 30-60 s on the first request. Firing /health at SPA boot
+   and on nav-menu hover overlaps that wait with the user's own reading time.
+   Fire-and-forget — failures are irrelevant, the real calls retry anyway. */
+let lastWarm = 0
+export function warmApi() {
+  const now = Date.now()
+  if (now - lastWarm < 60000) return
+  lastWarm = now
+  fetch(`${baseURL}/health`, { cache: 'no-store' }).catch(() => {})
+}
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
   if (token) config.headers.Authorization = `Bearer ${token}`

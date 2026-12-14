@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
 import {
   Upload,
   RefreshCw,
@@ -13,7 +13,11 @@ import {
 } from 'lucide-react'
 import { evidenceAPI, casesAPI } from '../services/api'
 import { errorMessage } from '../utils/errors'
-import DocumentViewer from '../components/DocumentViewer'
+import { Loading } from '../components/Loading'
+
+// The viewer pulls in cytoscape (~450 KB) — load it only when the user
+// actually opens a document, not with the evidence list itself.
+const DocumentViewer = lazy(() => import('../components/DocumentViewer'))
 
 const formatSize = (bytes) => {
   const n = Number(bytes) || 0
@@ -444,11 +448,19 @@ export default function Evidence() {
       </div>
 
       {viewing && (
-        <DocumentViewer
-          evidenceId={viewing.id}
-          filename={viewing.original_filename}
-          onClose={() => setViewing(null)}
-        />
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center">
+              <Loading message="Opening document…" />
+            </div>
+          }
+        >
+          <DocumentViewer
+            evidenceId={viewing.id}
+            filename={viewing.original_filename}
+            onClose={() => setViewing(null)}
+          />
+        </Suspense>
       )}
     </div>
   )
