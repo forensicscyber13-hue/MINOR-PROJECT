@@ -199,8 +199,15 @@ const fail = (m) => { throw new Error(m); };
     const opts = await sel.locator('option').allInnerTexts();
     const idx = opts.findIndex((o) => o.includes('FC-LIVE'));
     if (idx >= 0) await sel.selectOption({ index: idx });
-    await page.waitForTimeout(3500);
-    const t = await bodyText();
+    // The summary is generated live by Gemini (verified findings + timeline);
+    // a cold call can take well over the old fixed 3.5 s wait, so poll until
+    // the narrative lands instead of measuring the loading state.
+    let t = '';
+    for (let i = 0; i < 30; i++) {
+      await page.waitForTimeout(1000);
+      t = await bodyText();
+      if (t.length >= 2000) break;
+    }
     if (t.length < 2000) fail('summary too short: ' + t.length);
     if (/error|failed/i.test(t.slice(0, 500))) fail('error visible in summary');
     return 'summary ' + t.length + ' chars';

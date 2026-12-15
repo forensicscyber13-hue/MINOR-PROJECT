@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { authAPI } from '../services/api'
+import { getToken, getUserJson, setSession, clearSession } from '../utils/session'
 
 const AuthContext = createContext(null)
 
@@ -8,11 +9,11 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const u = localStorage.getItem('user')
-    const t = localStorage.getItem('token')
+    const t = getToken() // pins this tab to the browser-default session
+    const raw = getUserJson()
     let parsed = null
-    if (u) {
-      try { parsed = JSON.parse(u) } catch { parsed = null }
+    if (raw) {
+      try { parsed = JSON.parse(raw) } catch { parsed = null }
     }
 
     // A stale session (e.g. written by an older build) can hold a token with an
@@ -25,7 +26,7 @@ export function AuthProvider({ children }) {
         .then((res) => {
           const fresh = res.data || {}
           if (fresh && fresh.username) {
-            localStorage.setItem('user', JSON.stringify(fresh))
+            setSession(t, JSON.stringify(fresh))
             setUser(fresh)
           } else {
             setUser(parsed || null)
@@ -43,15 +44,17 @@ export function AuthProvider({ children }) {
     setLoading(false)
   }, [])
 
+  // NOTE: no cross-tab logout broadcast — a second tab must be able to hold a
+  // different account at the same time (that is the whole point of per-tab
+  // sessions). Each tab's session ends on its own logout or 401.
+
   const login = (token, userData) => {
-    localStorage.setItem('token', token)
-    localStorage.setItem('user', JSON.stringify(userData))
+    setSession(token, JSON.stringify(userData))
     setUser(userData)
   }
 
   const logout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
+    clearSession() // this tab + the browser default when it is ours
     setUser(null)
     window.location.href = '/login'
   }

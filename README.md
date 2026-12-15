@@ -142,6 +142,11 @@ The platform follows an ingest-once, verify-always architecture with three integ
   `investigator`; legacy `open`/`archived` case rows become `closed` (unknown
   statuses become `pending_review`); the seed creates exactly two accounts —
   admin + investigator.
+- **Both roles in one browser**: each tab pins its own session in
+  `sessionStorage` (seeded from `localStorage` on first use — see
+  `frontend/src/utils/session.js`), so an Administrator tab and an Investigator
+  tab run side by side with independent tokens, navigation and data. Logout
+  ends that tab's session only; a 401 clears only the affected tab.
 
 ### Architecture Overview
 
@@ -308,6 +313,7 @@ Every check below runs against the **live production deployment**.
 | Live API endpoint sweep | `sweep_api.py` | **17/17 endpoints OK** (local + live) |
 | Admin↔Investigator API workflow | `_smoke/workflow_api_test.py` | **56/56 checks PASS** (fresh DB, local) |
 | Admin↔Investigator UI workflow (16 checks) | `_smoke/workflow_ui_test.js` | **16/16 PASS · 0 unexpected HTTP errors** |
+| Dual-role session, same browser (2 tabs) | `_smoke/dual_session_test.js` | **5/5 PASS · both roles usable simultaneously** |
 | Route audit (console/network) | `_smoke/route_audit.js` | **9/9 routes clean · 0 console errors** |
 | Interaction audit (full journeys) | `_smoke/interact_audit.js` | **22/22 flows PASS · 0 console errors** |
 | Mobile audit 390×844 | `_smoke/mobile_audit.js` | **5/5 PASS · 0 console errors** |
@@ -325,6 +331,12 @@ report upload → `report_ready`, report download, feedback round-trip
 (investigator files → admin responds → report version untouched), notifications
 mark-all-read, and all 10 lifecycle statuses on both dashboards.
 
+The 5-check dual-session test proves the two roles work **at the same time in
+one browser**: Administrator in tab A, logout + Investigator login in tab B of
+the same profile, then both tabs must keep their own identity, navigation and
+data across client-side navigation and reloads (each tab pins its session in
+`sessionStorage` via `frontend/src/utils/session.js`).
+
 ```powershell
 # Offline: parse all 10 documents (13 sections + findings + graph)
 python test_documents.py
@@ -338,12 +350,13 @@ python check_live.py
 # API sweep + Playwright audits
 python sweep_api.py                 # add SWEEP_BASE=http://127.0.0.1:8005 for local
 node _smoke/route_audit.js          # TARGET=http://127.0.0.1:9001 for local
-node _smoke/interact_audit.js
+node _smoke/interact_audit.js       # defaults to LIVE — set TARGET=http://127.0.0.1:9001 for local (it mutates)
 node _smoke/mobile_audit.js
 
 # Two-role workflow tests (local only — they mutate data)
 python _smoke/workflow_api_test.py        # needs uvicorn on :8005, fresh DB
 node _smoke/workflow_ui_test.js           # needs local_serve.py on :9001 + backend
+node _smoke/dual_session_test.js          # admin + investigator tabs in ONE browser
 ```
 
 > **Render note:** every git push redeploys the backend and wipes the free-tier SQLite DB.

@@ -95,7 +95,11 @@ const navLinks = (page) =>
   await inv2.click('button[type=submit]');
   await inv2.waitForTimeout(2500);
   const regText = lower(await bodyText(inv2));
-  if (!regText.includes('account created successfully')) fail('inv2 registration failed: ' + regText.slice(0, 200));
+  // A re-run against an existing DB hits "username already registered" —
+  // the password is fixed, so the existing account is just as usable.
+  if (!regText.includes('account created successfully') && !regText.includes('already registered')) {
+    fail('inv2 registration failed: ' + regText.slice(0, 200));
+  }
   await login(inv2, 'inv2', 'Investigator@123');
   const inv3reg = await inv1.request.post(BASE + '/auth/register', {
     data: { email: 'inv3@example.com', username: 'inv3', password: 'Investigator@123' },
@@ -249,10 +253,20 @@ const navLinks = (page) =>
     await admin.waitForSelector('div[role=dialog]', { state: 'detached', timeout: 20000 })
       .catch(() => fail('accept dialog never closed'));
     await admin.waitForTimeout(1200);
-    const t = await bodyText(admin);
-    if (!t.includes(caseNumber)) fail('new case number not shown');
-    const list = await admin.request.get(BASE + '/cases/', { headers: { Authorization: `Bearer ${adminTok}` } });
-    const found = (await list.json()).find((c) => c.case_number === caseNumber);
+    // Poll: the accept commits server-side and the list re-renders; a single
+    // read right after the dialog closes races that (one run observed a null
+    // caseId here, which cascaded into every later step).
+    let found = null;
+    let shown = false;
+    for (let i = 0; i < 15 && (!found || !shown); i++) {
+      await admin.waitForTimeout(1000);
+      if (!shown) shown = (await bodyText(admin)).includes(caseNumber);
+      if (!found) {
+        const list = await admin.request.get(BASE + '/cases/', { headers: { Authorization: `Bearer ${adminTok}` } });
+        found = (await list.json()).find((c) => c.case_number === caseNumber) || null;
+      }
+    }
+    if (!shown) fail('new case number not shown');
     if (!found) fail('case not found after accept');
     caseId = found.id;
     return `${caseNumber} (id ${caseId}) — duplicate blocked first`;
@@ -286,18 +300,32 @@ const navLinks = (page) =>
     if (asgIdx < 0) fail('inv2 not in assign selector: ' + JSON.stringify(asgOpts));
     await admin.selectOption('select[aria-label="Assign investigator"]', { index: asgIdx });
     await admin.click('div[role=dialog] button:text-is("Assign")');
-    await admin.waitForTimeout(2000);
-    const t = await bodyText(admin);
+    // Poll each post-action read: the assign commits server-side and both
+    // pages re-fetch on their own cadence — fixed waits raced it under load.
+    let t = '';
+    for (let i = 0; i < 10; i++) {
+      await admin.waitForTimeout(1000);
+      t = await bodyText(admin);
+      if (t.includes('inv2')) break;
+    }
     if (!t.includes('inv2')) fail('assigned investigator not shown in detail');
     await admin.keyboard.press('Escape');
     // inv2 now sees it + has a notification
     await inv2.goto(BASE + '/cases', { waitUntil: 'load', timeout: 60000 });
-    await inv2.waitForTimeout(1000);
-    const t2 = await bodyText(inv2);
+    let t2 = '';
+    for (let i = 0; i < 15; i++) {
+      await inv2.waitForTimeout(1000);
+      t2 = await bodyText(inv2);
+      if (t2.includes(caseNumber)) break;
+    }
     if (!t2.includes(caseNumber)) fail('assigned case not visible to inv2');
     await inv2.goto(BASE + '/notifications', { waitUntil: 'load', timeout: 60000 });
-    await inv2.waitForTimeout(800);
-    const t3 = lower(await bodyText(inv2));
+    let t3 = '';
+    for (let i = 0; i < 10; i++) {
+      await inv2.waitForTimeout(1000);
+      t3 = lower(await bodyText(inv2));
+      if (t3.includes('assigned case')) break;
+    }
     if (!t3.includes('assigned case')) fail('assignment notification missing for inv2');
     return 'assigned + visible + notified';
   });
@@ -459,10 +487,11 @@ const navLinks = (page) =>
   for (const [, n, d] of fails) console.log(`  FAIL ${n} :: ${d}`);
   const uniqBad = [...new Set(badResponses)];
   const expected = uniqBad.filter((b) =>
-    b.startsWith('400 POST /auth/login') || b.startsWith('409 POST /cases/')
+    b.startsWith('400 POST /auth/login') || b.startsWith('409 POST /cases/') ||
+    b.startsWith('400 POST /auth/register') // inv2/inv3 already on an existing DB
   );
   const unexpected = uniqBad.filter((b) => !expected.includes(b));
-  if (expected.length) console.log('expected HTTP>=400 (viewer login 400, duplicate case number 409):', JSON.stringify(expected));
+  if (expected.length) console.log('expected HTTP>=400 (login 400, dup case number 409, re-register 400):', JSON.stringify(expected));
   if (unexpected.length) console.log('UNEXPECTED HTTP>=400 seen:', JSON.stringify(unexpected.slice(0, 20)));
   else console.log('0 unexpected HTTP>=400 responses');
   const uniqErr = [...new Set(consoleErrors)];

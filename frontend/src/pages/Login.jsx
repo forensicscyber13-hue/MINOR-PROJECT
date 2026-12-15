@@ -4,6 +4,7 @@ import { Mail, Lock, AlertTriangle } from 'lucide-react'
 import { authAPI } from '../services/api'
 import { errorMessage } from '../utils/errors'
 import { useAuth } from '../context/AuthContext'
+import { setSession } from '../utils/session'
 import FormInput from '../components/FormInput'
 
 export default function Login() {
@@ -22,9 +23,10 @@ export default function Login() {
     try {
       const res = await authAPI.login(form)
       const token = res.data.access_token
-      // Store the JWT first: the request interceptor reads it from
-      // localStorage, and the profile fetch below needs it.
-      localStorage.setItem('token', token)
+      // Persist the token for THIS tab and as the browser default: the
+      // request interceptor reads it via getToken(), and the profile fetch
+      // below needs it (no cached user yet — it is cleared here).
+      setSession(token)
 
       // The login response only carries the JWT; fetch the profile so the UI
       // has a real user object (username, role, verification state).

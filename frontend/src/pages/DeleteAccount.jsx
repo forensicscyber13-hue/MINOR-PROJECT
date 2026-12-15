@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { AlertTriangle, ShieldCheck } from 'lucide-react'
 import { usersAPI } from '../services/api'
 import { errorMessage } from '../utils/errors'
+import { clearSession } from '../utils/session'
 
 export default function DeleteAccount() {
   const navigate = useNavigate()
@@ -22,8 +23,9 @@ export default function DeleteAccount() {
     setStep('deleting')
     try {
       await usersAPI.deleteAccount()
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
+      // This account is gone — end this session (other tabs holding it get a
+      // 401 from the server on their next request and return to /login).
+      clearSession()
       setStep('done')
     } catch (err) {
       setError(errorMessage(err, 'Failed to delete account.'))

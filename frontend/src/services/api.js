@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getToken, clearSession } from '../utils/session'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || ''
 const api = axios.create({ baseURL })
@@ -16,7 +17,9 @@ export function warmApi() {
 }
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
+  // Per-tab session: this tab's pinned token (falls back to the browser
+  // default) — never another tab's login.
+  const token = getToken()
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
@@ -53,8 +56,9 @@ api.interceptors.response.use(
       })
     }
     if (err.response && err.response.status === 401) {
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
+      // This tab's token is dead — end only this tab's session; other tabs
+      // may hold valid sessions of their own.
+      clearSession()
       if (window.location.pathname !== '/login') {
         window.location.href = '/login'
       }

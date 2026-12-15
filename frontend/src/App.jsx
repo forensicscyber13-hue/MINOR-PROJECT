@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocatio
 import { LogOut, User, LayoutDashboard, File, FileText, ClipboardList, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin, Inbox, FileCheck2, Users, MessageSquareText, Bell, FilePlus2 } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { AuthProvider } from './context/AuthContext'
+import { getToken, getUserJson } from './utils/session'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
 import CookieConsent from './components/CookieConsent'
 import ThemeSwitcher from './components/ThemeSwitcher'
@@ -50,8 +51,8 @@ const AuthLoader = () => (
 
 const Public = ({ children }) => {
   const { user, loading } = useAuth()
-  const storedUser = localStorage.getItem('user')
-  const storedToken = localStorage.getItem('token')
+  const storedUser = getUserJson()
+  const storedToken = getToken()
   const isAuthenticated = Boolean(storedUser && storedToken)
   if (loading) return <AuthLoader />
   if (isAuthenticated) return <Navigate to="/dashboard" replace={true} />
@@ -60,8 +61,8 @@ const Public = ({ children }) => {
 
 const Private = ({ children }) => {
   const { user, loading } = useAuth()
-  const storedUser = localStorage.getItem('user')
-  const storedToken = localStorage.getItem('token')
+  const storedUser = getUserJson()
+  const storedToken = getToken()
   const isAuthenticated = Boolean(storedUser && storedToken)
   if (loading) return <AuthLoader />
   if (!isAuthenticated) return <Navigate to="/login" replace={true} />
@@ -75,7 +76,7 @@ const RequireRole = ({ roles, children }) => {
   if (loading) return <AuthLoader />
   let role = user?.role
   if (!role) {
-    try { role = JSON.parse(localStorage.getItem('user') || '{}').role } catch { role = null }
+    try { role = JSON.parse(getUserJson() || '{}').role } catch { role = null }
   }
   if (!roles.includes(role)) return <Navigate to="/dashboard" replace={true} />
   return children
