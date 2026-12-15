@@ -18,6 +18,7 @@ from app.services import evidence_service
 from app.routers import (
     auth, cases, evidence, anti_trace, threat_replay,
     investigation, audit, auth_extended, users,
+    reports, feedback, notifications,
 )
 from app.deps import get_current_user, require_role
 from app.auth import get_password_hash
@@ -126,6 +127,9 @@ app.include_router(anti_trace.router)
 app.include_router(threat_replay.router)
 app.include_router(investigation.router)
 app.include_router(audit.router)
+app.include_router(reports.router)
+app.include_router(feedback.router)
+app.include_router(notifications.router)
 
 
 # Serve built frontend (single-origin deployment)
@@ -139,6 +143,7 @@ INDEX_HTML = os.path.join(FRONTEND_DIST, "index.html")
 API_PREFIXES = (
     "/auth/", "/users/", "/cases/", "/evidence/", "/anti-trace/",
     "/threat-replay/", "/investigation/", "/audit/",
+    "/reports", "/feedback", "/notifications",
     "/docs", "/openapi.json", "/health", "/favicon.ico", "/assets",
 )
 
@@ -147,6 +152,8 @@ API_PREFIXES = (
 FRONTEND_ROUTES = {
     "/", "/login", "/dashboard", "/cases", "/evidence", "/anti-trace",
     "/threat-replay", "/evidence-fusion", "/investigation", "/audit",
+    "/submit-case", "/submissions", "/reports", "/investigators",
+    "/feedback", "/notifications",
     "/reset-password", "/verify-email", "/settings", "/settings/profile",
     "/settings/api-keys", "/settings/preferences", "/settings/data-deletion",
     "/onboarding", "/privacy", "/terms", "/refund", "/contact", "/team",
@@ -186,11 +193,12 @@ async def spa_fallback(request: Request, call_next):
 
 @app.on_event("startup")
 def seed_default_users():
-    """Seed the demo accounts (admin, investigator, viewer) at boot.
+    """Seed the demo accounts (admin, investigator) at boot.
 
-    Not just for local development: seed_case_studies() below depends on the
-    admin account existing, so production containers seed these too whenever
-    Render's ephemeral disk comes up empty. Existing users are never touched.
+    Only two roles exist: administrator and investigator. Not just for local
+    development: seed_case_studies() below depends on the admin account
+    existing, so production containers seed these too whenever Render's
+    ephemeral disk comes up empty. Existing users are never touched.
     """
     db = next(get_db())
     try:
@@ -214,17 +222,45 @@ def seed_default_users():
                 is_verified=True,
             )
             db.add(inv)
-        if not db.query(models.User).filter(models.User.username == "viewer").first():
-            viewer = models.User(
-                email="viewer@evidencefusion.local",
-                username="viewer",
-                hashed_password=get_password_hash("Viewer@123"),
-                role="viewer",
-                is_active=True,
-                is_verified=True,
-            )
-            db.add(viewer)
         db.commit()
+    finally:
+        db.close()
+
+
+@app.on_event("startup")
+def migrate_legacy_roles_and_statuses():
+    """Retire the removed viewer role and the legacy case statuses.
+
+    * Any surviving `viewer` account is re-homed as `investigator` (the role
+      itself no longer exists anywhere in the system).
+    * Legacy `open` / `archived` cases move to `closed` so every row uses
+      the submission lifecycle: submitted, pending_review, accepted, rejected,
+      additional_info_required, under_examination, report_in_progress,
+      report_ready, feedback_submitted, closed.
+    Idempotent; runs on every boot.
+    """
+    db = next(get_db())
+    try:
+        viewers = (
+            db.query(models.User)
+            .filter(models.User.role.notin_(("admin", "investigator")))
+            .all()
+        )
+        for u in viewers:
+            print(f"[migrate] re-homed legacy role '{u.role}' -> investigator ({u.username})")
+            u.role = "investigator"
+        legacy_cases = (
+            db.query(models.Case)
+            .filter(models.Case.status.notin_(tuple(schemas.CASE_STATUSES)))
+            .all()
+        )
+        for c in legacy_cases:
+            new_status = "closed" if c.status in ("open", "archived", "closed") else "pending_review"
+            print(f"[migrate] case {c.case_number}: status '{c.status}' -> '{new_status}'")
+            c.status = new_status
+        db.commit()
+    except Exception as exc:  # pragma: no cover - defensive
+        print(f"[migrate] legacy data migration skipped: {exc}")
     finally:
         db.close()
 
@@ -258,6 +294,7 @@ def seed_case_studies():
                 description="Ten case-study documents ingested automatically at startup.",
             ),
             admin.id,
+            status="closed",  # completed demo dataset, not a workflow submission
         )
         # ingest_evidence() MOVES the staged file, so stage copies — never the
         # git-tracked originals in Forensic_Case_Studies/.

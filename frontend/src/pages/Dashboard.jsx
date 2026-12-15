@@ -13,6 +13,9 @@ import {
   Clock,
   TrendingUp,
   Server,
+  Bell,
+  FileCheck2,
+  MessageSquareText,
 } from 'lucide-react'
 import {
   casesAPI,
@@ -20,7 +23,10 @@ import {
   antiTraceAPI,
   threatReplayAPI,
   auditAPI,
+  reportsAPI,
+  notificationsAPI,
 } from '../services/api'
+import { CASE_LIFECYCLE, statusMeta } from '../utils/caseStatus'
 
 const formatAgo = (iso) => {
   if (!iso) return ''
@@ -75,10 +81,59 @@ const actionTone = (action = '') => {
   return 'var(--info)'
 }
 
+/* The full 10-step case lifecycle with live counts — rendered on both the
+   Administrator and Investigator dashboards. */
+const StatusLifecycle = ({ counts, loading }) => {
+  const total = CASE_LIFECYCLE.reduce((s, k) => s + (counts[k] || 0), 0)
+  return (
+    <div className="card">
+      <div className="flex items-center justify-between gap-3 mb-1">
+        <div>
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Case Lifecycle</h2>
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+            All ten workflow stages across your cases
+          </p>
+        </div>
+        <span className="badge badge-info shrink-0">{loading ? '…' : total} cases</span>
+      </div>
+      <ol className="mt-4 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
+        {CASE_LIFECYCLE.map((status, i) => {
+          const n = counts[status] || 0
+          return (
+            <li
+              key={status}
+              className={`rounded-lg border px-2.5 py-2 transition-colors ${
+                n > 0
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                  : 'border-[var(--border)] bg-[var(--bg-elevated)]'
+              }`}
+              title={`${status} (${n})`}
+            >
+              <div className="flex items-center gap-1.5">
+                <span className="w-4 h-4 rounded-full bg-[var(--bg)] border border-[var(--border)] text-[9px] font-bold flex items-center justify-center text-[var(--text-muted)] shrink-0">
+                  {i + 1}
+                </span>
+                <span className="text-[10px] font-medium text-[var(--text-muted)] truncate">
+                  {statusMeta(status).label}
+                </span>
+              </div>
+              <p className="mt-1 text-lg font-bold tabular-nums text-[var(--text-primary)]">
+                {loading ? '–' : n}
+              </p>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
 export default function Dashboard() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const [stats, setStats] = useState({ cases: 0, evidence: 0, alerts: 0, events: 0 })
+  const isAdmin = (user?.role || '') === 'admin'
+  const [stats, setStats] = useState({ cases: 0, evidence: 0, alerts: 0, events: 0, reports: 0 })
+  const [counts, setCounts] = useState({})
   const [recent, setRecent] = useState([])
   const [activeCases, setActiveCases] = useState([])
   const [loading, setLoading] = useState(true)
@@ -92,33 +147,62 @@ export default function Dashboard() {
         const casesRes = await casesAPI.list()
         const cases = Array.isArray(casesRes.data) ? casesRes.data : []
 
+        const statusCounts = {}
+        cases.forEach((c) => {
+          statusCounts[c.status] = (statusCounts[c.status] || 0) + 1
+        })
+
+        // Evidence counts are visible to both roles (server scopes the list).
         const perCase = await Promise.all(
           cases.map(async (c) => {
-            const [ev, tl, verify] = await Promise.all([
-              evidenceAPI.list(c.id).catch(() => ({ data: [] })),
-              threatReplayAPI.timeline(c.id).catch(() => ({ data: {} })),
-              antiTraceAPI.verifyCase(c.id).catch(() => ({ data: null })),
-            ])
-            const evidenceCount = Array.isArray(ev.data) ? ev.data.length : 0
-            const eventCount = tl.data?.total_events || 0
-            const rows = Array.isArray(verify.data?.results) ? verify.data.results : []
-            const alerts = rows.filter(
-              (r) => r.integrity_valid === false || r.anomaly_detected === true
-            ).length
-            return { evidenceCount, eventCount, alerts }
+            const ev = await evidenceAPI.list(c.id).catch(() => ({ data: [] }))
+            return { evidenceCount: Array.isArray(ev.data) ? ev.data.length : 0 }
           })
         )
 
-        const auditRes = await auditAPI.list().catch(() => ({ data: [] }))
-        const logs = Array.isArray(auditRes.data) ? auditRes.data : []
+        // Integrity/timeline checks and the audit feed are Admin-only APIs —
+        // Investigators would only collect 403s, so they are skipped entirely.
+        let alerts = 0
+        let events = 0
+        let logs = []
+        if (isAdmin) {
+          const eng = await Promise.all(
+            cases.map(async (c) => {
+              const [tl, verify] = await Promise.all([
+                threatReplayAPI.timeline(c.id).catch(() => ({ data: {} })),
+                antiTraceAPI.verifyCase(c.id).catch(() => ({ data: null })),
+              ])
+              const eventCount = tl.data?.total_events || 0
+              const rows = Array.isArray(verify.data?.results) ? verify.data.results : []
+              const caseAlerts = rows.filter(
+                (r) => r.integrity_valid === false || r.anomaly_detected === true
+              ).length
+              return { eventCount, caseAlerts }
+            })
+          )
+          events = eng.reduce((s, x) => s + x.eventCount, 0)
+          alerts = eng.reduce((s, x) => s + x.caseAlerts, 0)
+          const auditRes = await auditAPI.list().catch(() => ({ data: [] }))
+          logs = Array.isArray(auditRes.data) ? auditRes.data : []
+        }
+
+        const [reportsRes, notesRes] = await Promise.all([
+          reportsAPI.mine().catch(() => ({ data: [] })),
+          notificationsAPI.list().catch(() => ({ data: [] })),
+        ])
+        const myReports = Array.isArray(reportsRes.data) ? reportsRes.data : []
+        const myNotes = Array.isArray(notesRes.data) ? notesRes.data : []
+        if (!isAdmin) logs = myNotes
 
         if (cancelled) return
         setStats({
           cases: cases.length,
           evidence: perCase.reduce((s, x) => s + x.evidenceCount, 0),
-          alerts: perCase.reduce((s, x) => s + x.alerts, 0),
-          events: perCase.reduce((s, x) => s + x.eventCount, 0),
+          alerts,
+          events,
+          reports: myReports.length,
         })
+        setCounts(statusCounts)
         setRecent(logs.slice(0, 6))
         setActiveCases(cases.slice(0, 5))
         setError('')
@@ -137,49 +221,96 @@ export default function Dashboard() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [isAdmin])
 
-  const statsList = [
-    {
-      label: 'Active Cases',
-      value: stats.cases,
-      hint: 'Investigations opened',
-      icon: FolderOpen,
-      tone: '#3b82f6',
-      to: '/cases',
-    },
-    {
-      label: 'Evidence Items',
-      value: stats.evidence,
-      hint: 'Verified working copies',
-      icon: Layers,
-      tone: '#22d3ee',
-      to: '/evidence',
-    },
-    {
-      label: 'Integrity Alerts',
-      value: stats.alerts,
-      hint: 'Hash mismatches flagged',
-      icon: AlertTriangle,
-      tone: stats.alerts > 0 ? '#f59e0b' : '#22c55e',
-      to: '/anti-trace',
-    },
-    {
-      label: 'Timeline Events',
-      value: stats.events,
-      hint: 'Reconstructed events',
-      icon: Activity,
-      tone: '#a78bfa',
-      to: '/threat-replay',
-    },
-  ]
+  const statsList = isAdmin
+    ? [
+        {
+          label: 'Active Cases',
+          value: stats.cases,
+          hint: 'Investigations opened',
+          icon: FolderOpen,
+          tone: '#3b82f6',
+          to: '/cases',
+        },
+        {
+          label: 'Evidence Items',
+          value: stats.evidence,
+          hint: 'Verified working copies',
+          icon: Layers,
+          tone: '#22d3ee',
+          to: '/evidence',
+        },
+        {
+          label: 'Integrity Alerts',
+          value: stats.alerts,
+          hint: 'Hash mismatches flagged',
+          icon: AlertTriangle,
+          tone: stats.alerts > 0 ? '#f59e0b' : '#22c55e',
+          to: '/anti-trace',
+        },
+        {
+          label: 'Timeline Events',
+          value: stats.events,
+          hint: 'Reconstructed events',
+          icon: Activity,
+          tone: '#a78bfa',
+          to: '/threat-replay',
+        },
+      ]
+    : [
+        {
+          label: 'My Cases',
+          value: stats.cases,
+          hint: 'Owned, assigned or shared',
+          icon: FolderOpen,
+          tone: '#3b82f6',
+          to: '/cases',
+        },
+        {
+          label: 'Evidence Items',
+          value: stats.evidence,
+          hint: 'Working copies I can access',
+          icon: Layers,
+          tone: '#22d3ee',
+          to: '/evidence',
+        },
+        {
+          label: 'My Reports',
+          value: stats.reports,
+          hint: 'Final reports assigned to me',
+          icon: FileCheck2,
+          tone: '#22c55e',
+          to: '/reports',
+        },
+        {
+          label: 'Feedback Filed',
+          value: (counts.feedback_submitted || 0),
+          hint: 'Cases awaiting admin response',
+          icon: MessageSquareText,
+          tone: '#f59e0b',
+          to: '/feedback',
+        },
+      ]
 
-  const quickActions = [
-    { label: 'Open Cases', desc: 'Browse and manage investigations', icon: FolderOpen, to: '/cases' },
-    { label: 'Upload Evidence', desc: 'Ingest a new working copy', icon: Layers, to: '/evidence' },
-    { label: 'Verify Integrity', desc: 'Re-check SHA-256/512 hashes', icon: ShieldCheck, to: '/anti-trace' },
-    { label: 'View Timeline', desc: 'Replay reconstructed events', icon: Activity, to: '/threat-replay' },
-  ]
+  const quickActions = isAdmin
+    ? [
+        { label: 'Open Cases', desc: 'Browse and manage investigations', icon: FolderOpen, to: '/cases' },
+        { label: 'Upload Evidence', desc: 'Ingest a new working copy', icon: Layers, to: '/evidence' },
+        { label: 'Verify Integrity', desc: 'Re-check SHA-256/512 hashes', icon: ShieldCheck, to: '/anti-trace' },
+        { label: 'View Timeline', desc: 'Replay reconstructed events', icon: Activity, to: '/threat-replay' },
+      ]
+    : [
+        { label: 'Submit New Case', desc: 'Send a case for admin review', icon: FilePlus2, to: '/submit-case' },
+        { label: 'My Cases', desc: 'Track submission status', icon: FolderOpen, to: '/cases' },
+        { label: 'My Reports', desc: 'Download assigned final reports', icon: FileCheck2, to: '/reports' },
+        { label: 'Notifications', desc: 'Review and report updates', icon: Bell, to: '/notifications' },
+      ]
+
+  const activityTitle = isAdmin ? 'Recent Activity' : 'Recent Notifications'
+  const activityHint = isAdmin
+    ? 'Latest entries from the immutable audit log'
+    : 'Updates on your submissions, reviews and reports'
 
   return (
     <div className="space-y-6">
@@ -194,25 +325,41 @@ export default function Dashboard() {
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-[var(--accent)]">
               <Server className="w-3.5 h-3.5" />
-              Chain of custody active
+              {isAdmin ? 'Administrator workspace' : 'Chain of custody active'}
             </span>
             <h1 className="mt-2 text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
               Welcome back, {user?.username || 'Investigator'}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-muted)] max-w-xl">
-              Overview of active investigations, evidence integrity and forensic
-              findings across your workspace.
+              {isAdmin
+                ? 'Review submissions, examine evidence with the forensic engines and issue final reports.'
+                : 'Submit cases for review, track their status and download the final reports assigned to you.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5 shrink-0">
-            <button className="btn-primary text-sm" onClick={() => navigate('/cases')}>
-              <FilePlus2 className="w-4 h-4 inline mr-1.5 -mt-0.5" />
-              New Case
-            </button>
-            <button className="btn-outline text-sm" onClick={() => navigate('/audit')}>
-              Audit Log
-              <ArrowRight className="w-4 h-4 inline ml-1.5 -mt-0.5" />
-            </button>
+            {isAdmin ? (
+              <>
+                <button className="btn-primary text-sm" onClick={() => navigate('/cases')}>
+                  <FilePlus2 className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+                  New Case
+                </button>
+                <button className="btn-outline text-sm" onClick={() => navigate('/audit')}>
+                  Audit Log
+                  <ArrowRight className="w-4 h-4 inline ml-1.5 -mt-0.5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="btn-primary text-sm" onClick={() => navigate('/submit-case')}>
+                  <FilePlus2 className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+                  Submit New Case
+                </button>
+                <button className="btn-outline text-sm" onClick={() => navigate('/notifications')}>
+                  Notifications
+                  <ArrowRight className="w-4 h-4 inline ml-1.5 -mt-0.5" />
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -234,20 +381,21 @@ export default function Dashboard() {
         ))}
       </div>
 
+      {/* 10-status lifecycle (both roles) */}
+      <StatusLifecycle counts={counts} loading={loading} />
+
       {/* Activity + actions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 card">
           <div className="flex items-center justify-between gap-3 mb-4">
             <div>
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                Recent Activity
+                {activityTitle}
               </h2>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Latest entries from the immutable audit log
-              </p>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">{activityHint}</p>
             </div>
             <button
-              onClick={() => navigate('/audit')}
+              onClick={() => navigate(isAdmin ? '/audit' : '/notifications')}
               className="text-xs font-medium text-[var(--accent)] hover:underline shrink-0"
             >
               View all
@@ -267,13 +415,15 @@ export default function Dashboard() {
             <div className="py-12 text-center">
               <Clock className="w-9 h-9 mx-auto text-[var(--text-muted)] opacity-50" />
               <p className="mt-3 text-sm text-[var(--text-muted)]">
-                No audit entries yet. Create a case to get started.
+                {isAdmin
+                  ? 'No audit entries yet. Create a case to get started.'
+                  : 'No notifications yet. Submit a case to get started.'}
               </p>
               <button
-                onClick={() => navigate('/cases')}
+                onClick={() => navigate(isAdmin ? '/cases' : '/submit-case')}
                 className="mt-4 btn-outline text-sm"
               >
-                Create your first case
+                {isAdmin ? 'Create your first case' : 'Submit your first case'}
               </button>
             </div>
           ) : (
@@ -285,17 +435,21 @@ export default function Dashboard() {
                 >
                   <span
                     className="mt-0.5 w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: actionTone(log.action) }}
+                    style={{ backgroundColor: isAdmin ? actionTone(log.action) : 'var(--accent)' }}
                     aria-hidden="true"
                   />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-[var(--text-primary)] truncate">
-                      {String(log.action || '').replace(/_/g, ' ')}
+                      {isAdmin
+                        ? String(log.action || '').replace(/_/g, ' ')
+                        : log.message || 'Notification'}
                     </p>
                     <p className="text-xs text-[var(--text-muted)] mono truncate mt-0.5">
-                      {log.resource_type || 'system'}
-                      {log.resource_id ? ` #${log.resource_id}` : ''}
-                      {log.details ? ` · ${log.details}` : ''}
+                      {isAdmin
+                        ? `${log.resource_type || 'system'}${log.resource_id ? ` #${log.resource_id}` : ''}${
+                            log.details ? ` · ${log.details}` : ''
+                          }`
+                        : `${log.kind || 'update'}${log.case_number ? ` · ${log.case_number}` : ''}`}
                     </p>
                   </div>
                   <span className="text-[11px] text-[var(--text-muted)] shrink-0 whitespace-nowrap">
@@ -373,7 +527,7 @@ export default function Dashboard() {
                         </span>
                       </span>
                       <span className="badge badge-info shrink-0 capitalize">
-                        {c.status}
+                        {c.status.replace(/_/g, ' ')}
                       </span>
                     </button>
                   </li>

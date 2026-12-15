@@ -49,11 +49,12 @@ npm run build
 - Health: http://127.0.0.1:8000/health
 
 ## 5. First-run accounts
-Three accounts (`admin`, `investigator`, `viewer`) are created automatically on
+Two accounts (`admin`, `investigator`) are created automatically on
 first startup by the server-side seed in `backend/app/main.py`
-(`seed_default_users`). Their passwords exist only in that backend seed — they
+(`seed_default_users`). Their passwords exist only in that backend seed - they
 are never published in the UI, README, docs, or the frontend bundle. You can
-also register your own account from the login screen ("Create an account").
+also register your own account from the login screen ("Create an account") —
+new registrations are always `investigator`.
 
 ## Environment variables (backend/.env)
 | Variable | Purpose | Example |

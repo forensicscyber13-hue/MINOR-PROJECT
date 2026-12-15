@@ -25,7 +25,7 @@ const ROUTES = [
   });
 
   // ---- login ----
-  await page.goto(BASE + '/login', { waitUntil: 'networkidle', timeout: 60000 });
+  await page.goto(BASE + '/login', { waitUntil: 'load', timeout: 60000 });
   await page.waitForTimeout(1200);
   // dismiss cookie consent overlay if it blocks the page
   const accept = page.locator('button:has-text("Accept")');
@@ -41,7 +41,7 @@ const ROUTES = [
     failed.length = 0;
     let ok = true;
     try {
-      await page.goto(BASE + route, { waitUntil: 'networkidle', timeout: 60000 });
+      await page.goto(BASE + route, { waitUntil: 'load', timeout: 60000 });
       await page.waitForTimeout(2500);
     } catch (e) {
       ok = false;

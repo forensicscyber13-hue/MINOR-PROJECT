@@ -1,9 +1,11 @@
 """Sweep every backend endpoint the frontend uses; print status + short body."""
 import json
+import os
 import urllib.error
 import urllib.request
 
-BASE = "https://evidencefusion-api-6ggi.onrender.com"
+# Read-only sweep: override with SWEEP_BASE for a local stack (tests).
+BASE = os.environ.get("SWEEP_BASE", "https://evidencefusion-api-6ggi.onrender.com")
 
 
 def req(method, path, data=None, token=None, timeout=90):

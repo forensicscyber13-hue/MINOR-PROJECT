@@ -25,7 +25,7 @@ const fail = (m) => { throw new Error(m); };
   page.on('pageerror', (e) => pageErrors.push(String(e).slice(0, 160)));
   page.on('console', (m) => { if (m.type() === 'error') pageErrors.push('console: ' + m.text().slice(0, 160)); });
 
-  const goto = async (p) => { await page.goto(BASE + p, { waitUntil: 'networkidle', timeout: 60000 }); await page.waitForTimeout(800); };
+  const goto = async (p) => { await page.goto(BASE + p, { waitUntil: 'load', timeout: 60000 }); await page.waitForTimeout(800); };
   const bodyText = () => page.evaluate(() => document.body.innerText);
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 

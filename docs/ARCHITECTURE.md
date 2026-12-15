@@ -45,7 +45,9 @@ EvidenceFusion AI is a modular, full-stack digital forensics platform. The backe
 - FastAPI with automatic OpenAPI docs at `/docs`
 - Pydantic v2 schemas for request/validation
 - JWT (HS256) stateless authentication
-- Role-Based Access Control (RBAC): `admin`, `investigator`, `viewer`
+- Role-Based Access Control (RBAC): `admin`, `investigator` (the legacy `viewer` role was removed)
+- Per-case authorization: `ensure_case_access()` / `can_access_case()` in `deps.py` — owner, assigned or explicitly shared, re-checked on every case/evidence/report API and file download
+- Workflow routers: `cases` (submit → review → respond → status → assign → share), `reports`, `feedback`, `notifications`, `users` (admin management); engines, AI summary, correlation and `/audit/` are admin-only
 - CORS middleware
 
 ### 3. Service Layer (Forensic Engines)
@@ -58,11 +60,22 @@ Each engine is an independent service with well-defined functions:
 
 ### 4. Data Layer
 - SQLAlchemy ORM + SQLite (local development)
-- Models: `User`, `Case`, `Evidence`, `AuditLog`, `Event`, `Correlation`
+- Models: `User`, `Case`, `Evidence`, `AuditLog`, `Event`, `Correlation`,
+  `CaseAssignment`, `InvestigationReport`, `InvestigatorFeedback`,
+  `CaseNotification`
+- The `Case` entity doubles as the submission record (`submission_ref`,
+  review/response fields) — submission metadata and case metadata share one row
+  so status transitions are atomic; assignment grants, report versions,
+  feedback and notifications are separate tables with foreign keys to
+  `Case` / `User`
+- Startup migration (`migrate_legacy_roles_and_statuses`, idempotent) re-homes
+  removed `viewer` accounts and maps legacy case statuses to the 10-state
+  lifecycle; new columns are added automatically by SQLAlchemy `create_all`
 - Swappable to PostgreSQL by changing `DATABASE_URL` (SQLAlchemy abstraction)
 
 ### 5. Storage Layer
 - Development: local filesystem under `storage/evidence/case_<id>/`
+- Final reports: private store under `storage/reports/case_<id>/` (never web-root; downloads stream through `ensure_case_access`)
 - Production: Cloudflare R2 (abstracted behind `STORAGE_BACKEND` setting)
 - Original evidence never modified; analyzed copies stored privately
 

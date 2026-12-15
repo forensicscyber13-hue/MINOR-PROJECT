@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { LogOut, User, LayoutDashboard, File, FileText, ClipboardList, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin } from 'lucide-react'
+import { LogOut, User, LayoutDashboard, File, FileText, ClipboardList, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin, Inbox, FileCheck2, Users, MessageSquareText, Bell, FilePlus2 } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
@@ -24,6 +24,12 @@ const ThreatReplay = lazy(() => import('./pages/ThreatReplay'))
 const EvidenceFusion = lazy(() => import('./pages/EvidenceFusion'))
 const Investigation = lazy(() => import('./pages/Investigation'))
 const Audit = lazy(() => import('./pages/Audit'))
+const SubmitCase = lazy(() => import('./pages/SubmitCase'))
+const Submissions = lazy(() => import('./pages/Submissions'))
+const Reports = lazy(() => import('./pages/Reports'))
+const Investigators = lazy(() => import('./pages/Investigators'))
+const Feedback = lazy(() => import('./pages/Feedback'))
+const Notifications = lazy(() => import('./pages/Notifications'))
 const Onboarding = lazy(() => import('./pages/Onboarding'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
 const DeleteAccount = lazy(() => import('./pages/DeleteAccount'))
@@ -59,6 +65,19 @@ const Private = ({ children }) => {
   const isAuthenticated = Boolean(storedUser && storedToken)
   if (loading) return <AuthLoader />
   if (!isAuthenticated) return <Navigate to="/login" replace={true} />
+  return children
+}
+
+/* Backend-enforced role gate: the API rejects cross-role requests anyway —
+   this only keeps the navigation honest. Two roles exist: admin, investigator. */
+const RequireRole = ({ roles, children }) => {
+  const { user, loading } = useAuth()
+  if (loading) return <AuthLoader />
+  let role = user?.role
+  if (!role) {
+    try { role = JSON.parse(localStorage.getItem('user') || '{}').role } catch { role = null }
+  }
+  if (!roles.includes(role)) return <Navigate to="/dashboard" replace={true} />
   return children
 }
 
@@ -103,17 +122,35 @@ const Sidebar = ({ open, onClose }) => {
     return () => document.body.classList.remove('drawer-open')
   }, [open])
 
-  const navItems = [
-    { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-    { to: '/cases', icon: File, label: 'Cases' },
-    { to: '/evidence', icon: FileText, label: 'Evidence' },
-    { to: '/anti-trace', icon: ShieldAlert, label: 'AntiTrace' },
-    { to: '/threat-replay', icon: Activity, label: 'ThreatReplay' },
-    { to: '/evidence-fusion', icon: Network, label: 'EvidenceFusion' },
-    { to: '/investigation', icon: BarChart3, label: 'Investigation' },
-    { to: '/audit', icon: ClipboardList, label: 'Audit Log' },
-    { to: '/settings', icon: Settings, label: 'Settings' },
-  ]
+  // Two-role navigation: Administrators get the full forensic workspace;
+  // Investigators get only submission, tracking, reports and feedback.
+  const isAdmin = (user?.role || '') === 'admin'
+  const navItems = isAdmin
+    ? [
+        { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+        { to: '/cases', icon: File, label: 'Cases' },
+        { to: '/submissions', icon: Inbox, label: 'Submissions' },
+        { to: '/evidence', icon: FileText, label: 'Evidence' },
+        { to: '/anti-trace', icon: ShieldAlert, label: 'AntiTrace' },
+        { to: '/threat-replay', icon: Activity, label: 'ThreatReplay' },
+        { to: '/evidence-fusion', icon: Network, label: 'EvidenceFusion' },
+        { to: '/investigation', icon: BarChart3, label: 'Investigation' },
+        { to: '/reports', icon: FileCheck2, label: 'Reports' },
+        { to: '/investigators', icon: Users, label: 'Investigators' },
+        { to: '/feedback', icon: MessageSquareText, label: 'Feedback' },
+        { to: '/audit', icon: ClipboardList, label: 'Audit Log' },
+        { to: '/settings', icon: Settings, label: 'Settings' },
+      ]
+    : [
+        { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+        { to: '/submit-case', icon: FilePlus2, label: 'Submit New Case' },
+        { to: '/cases', icon: File, label: 'My Cases' },
+        { to: '/evidence', icon: FileText, label: 'Evidence' },
+        { to: '/reports', icon: FileCheck2, label: 'My Reports' },
+        { to: '/feedback', icon: MessageSquareText, label: 'Feedback' },
+        { to: '/notifications', icon: Bell, label: 'Notifications' },
+        { to: '/settings', icon: Settings, label: 'Settings' },
+      ]
 
   return (
     <>
@@ -228,6 +265,12 @@ const TopBar = ({ onToggleSidebar, sidebarOpen }) => {
     '/settings': 'Settings',
     '/delete-account': 'Delete Account',
     '/data-deletion': 'Data Deletion',
+    '/submit-case': 'Submit New Case',
+    '/submissions': 'New Case Submissions',
+    '/reports': 'Reports',
+    '/investigators': 'Investigator Management',
+    '/feedback': 'Feedback',
+    '/notifications': 'Notifications',
   }
   const title =
     titles[location.pathname] ||
@@ -332,11 +375,21 @@ export default function App() {
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/cases" element={<Cases />} />
                 <Route path="/evidence" element={<Evidence />} />
-                <Route path="/anti-trace" element={<AntiTrace />} />
-                <Route path="/threat-replay" element={<ThreatReplay />} />
-                <Route path="/evidence-fusion" element={<EvidenceFusion />} />
-                <Route path="/investigation" element={<Investigation />} />
-                <Route path="/audit" element={<Audit />} />
+                {/* Forensic engines + audit + admin modules are Admin-only
+                    (the API enforces the same rules server-side). */}
+                <Route path="/anti-trace" element={<RequireRole roles={['admin']}><AntiTrace /></RequireRole>} />
+                <Route path="/threat-replay" element={<RequireRole roles={['admin']}><ThreatReplay /></RequireRole>} />
+                <Route path="/evidence-fusion" element={<RequireRole roles={['admin']}><EvidenceFusion /></RequireRole>} />
+                <Route path="/investigation" element={<RequireRole roles={['admin']}><Investigation /></RequireRole>} />
+                <Route path="/audit" element={<RequireRole roles={['admin']}><Audit /></RequireRole>} />
+                <Route path="/submissions" element={<RequireRole roles={['admin']}><Submissions /></RequireRole>} />
+                <Route path="/investigators" element={<RequireRole roles={['admin']}><Investigators /></RequireRole>} />
+                {/* Workflow pages shared by both roles (content is scoped
+                    server-side to what the caller may see). */}
+                <Route path="/submit-case" element={<RequireRole roles={['investigator']}><SubmitCase /></RequireRole>} />
+                <Route path="/reports" element={<Reports />} />
+                <Route path="/feedback" element={<Feedback />} />
+                <Route path="/notifications" element={<Notifications />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/delete-account" element={<DeleteAccount />} />
                 <Route path="/data-deletion" element={<DataDeletion />} />

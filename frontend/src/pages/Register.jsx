@@ -37,7 +37,7 @@ export default function Register() {
               EvidenceFusion<span className="text-[var(--accent)]">AI</span>
             </span>
           </div>
-          <p className="text-[var(--text-muted)] text-sm">Create your forensic investigation account</p>
+          <p className="text-[var(--text-muted)] text-sm">Create your forensic investigator account</p>
         </div>
 
         <div className="rounded-2xl bg-[var(--card-bg)] p-8 shadow-2xl border border-[var(--border)]">
@@ -84,7 +84,9 @@ export default function Register() {
               showPassword
             />
             <p className="text-[var(--text-muted)] text-xs">
-              Password must be at least 8 characters.
+              Password must be at least 8 characters. New accounts are created as
+              <span className="text-[var(--text-primary)] font-medium"> Investigator</span> — Administrator
+              accounts are provisioned by the platform administrator.
             </p>
 
             <button

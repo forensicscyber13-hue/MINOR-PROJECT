@@ -32,7 +32,7 @@ const fail = (m) => { throw new Error(m); };
   const badResponses = [];
   page.on('response', (r) => { if (r.status() >= 400) badResponses.push(`${r.status()} ${r.request().method()} ${r.url().replace(BASE, '')}`); });
 
-  const goto = async (p) => { await page.goto(BASE + p, { waitUntil: 'networkidle', timeout: 60000 }); await page.waitForTimeout(800); };
+  const goto = async (p) => { await page.goto(BASE + p, { waitUntil: 'load', timeout: 60000 }); await page.waitForTimeout(800); };
   const bodyText = () => page.evaluate(() => document.body.innerText);
 
   // ---------- 1. login (cookie banner visible on purpose — must NOT block) ----------
@@ -251,7 +251,7 @@ const fail = (m) => { throw new Error(m); };
     await page.waitForTimeout(2500);
     const t = await bodyText();
     if (!/Preferences saved successfully/i.test(t)) fail('no success message: ' + (t.match(/Failed[^\n]*/) || [''])[0].slice(0, 120));
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'load' });
     await page.waitForTimeout(800);
     await page.click('button:has-text("Preferences")');
     await page.waitForTimeout(1800);

@@ -13,7 +13,9 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     username = Column(String(100), unique=True, index=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
-    role = Column(String(50), nullable=False, default="viewer")  # admin | investigator | viewer
+    # Two roles only: admin | investigator. The legacy "viewer" role is removed;
+    # startup migration re-homes any surviving viewer rows as investigator.
+    role = Column(String(50), nullable=False, default="investigator")
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)  # email verification
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -24,7 +26,7 @@ class User(Base):
     job_title = Column(String(255), nullable=True)
     phone = Column(String(50), nullable=True)
 
-    cases = relationship("Case", back_populates="owner")
+    cases = relationship("Case", back_populates="owner", foreign_keys="Case.owner_id")
     evidence_items = relationship("Evidence", back_populates="upload_user")
     audit_logs = relationship("AuditLog", back_populates="user")
     api_keys = relationship("UserAPIKey", back_populates="user")
@@ -114,14 +116,191 @@ class Case(Base):
     case_number = Column(String(100), unique=True, index=True, nullable=False)
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
-    status = Column(String(50), default="open")  # open | closed | archived
+    # Lifecycle: submitted | pending_review | accepted | rejected |
+    # additional_info_required | under_examination | report_in_progress |
+    # report_ready | feedback_submitted | closed   (legacy: open | archived)
+    status = Column(String(50), default="pending_review")
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
-    owner = relationship("User", back_populates="cases")
+    # ---- Submission workflow (Investigator -> Admin review) ----
+    # Unique submission reference generated when the investigator submits;
+    # preserved for the life of the case even after a case number is assigned.
+    submission_ref = Column(String(100), unique=True, index=True, nullable=True)
+    nature_of_investigation = Column(String(255), nullable=True)  # Nature / type
+    investigation_request = Column(Text, nullable=True)           # What to examine
+    case_details = Column(Text, nullable=True)                    # Relevant details
+    remarks = Column(Text, nullable=True)                         # Additional remarks
+    submitted_at = Column(DateTime, nullable=True)
+
+    # ---- Admin review ----
+    reviewed_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    review_note = Column(Text, nullable=True)      # accept / reject / request-info note
+    response_note = Column(Text, nullable=True)    # investigator's additional-info reply
+    responded_at = Column(DateTime, nullable=True)
+
+    # ---- Assignment ----
+    assigned_to = Column(Integer, ForeignKey("users.id"), nullable=True)
+
+    owner = relationship("User", foreign_keys=[owner_id], back_populates="cases")
+    reviewer = relationship("User", foreign_keys=[reviewed_by])
+    assigned_investigator = relationship("User", foreign_keys=[assigned_to])
     evidence_items = relationship("Evidence", back_populates="case")
     events = relationship("Event", back_populates="case")
+    assignments = relationship(
+        "CaseAssignment", back_populates="case", cascade="all, delete-orphan"
+    )
+    reports = relationship(
+        "InvestigationReport", back_populates="case", cascade="all, delete-orphan"
+    )
+    feedback = relationship(
+        "InvestigatorFeedback", back_populates="case", cascade="all, delete-orphan"
+    )
+    notifications = relationship(
+        "CaseNotification", back_populates="case", cascade="all, delete-orphan"
+    )
+
+    # ---- Read-only helpers for API serialization (relationships eager-loaded
+    # by the routers, so these never hit a closed session) ----
+    @property
+    def owner_username(self) -> str | None:
+        return self.owner.username if self.owner else None
+
+    @property
+    def assigned_username(self) -> str | None:
+        return self.assigned_investigator.username if self.assigned_investigator else None
+
+    @property
+    def reviewer_username(self) -> str | None:
+        return self.reviewer.username if self.reviewer else None
+
+    @property
+    def shared_with_ids(self) -> list[int]:
+        return [a.user_id for a in (self.assignments or [])]
+
+
+class CaseAssignment(Base):
+    """Explicit, admin-granted access for a second investigator on a case.
+
+    By default a case is visible only to its submitting investigator and the
+    admin; every extra grant is recorded here (and in the audit log)."""
+
+    __tablename__ = "case_assignments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    case_id = Column(Integer, ForeignKey("cases.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    granted_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    case = relationship("Case", back_populates="assignments")
+    user = relationship("User", foreign_keys=[user_id])
+    granter = relationship("User", foreign_keys=[granted_by])
+
+
+class InvestigationReport(Base):
+    """Final analysed report uploaded by the Administrator.
+
+    Immutable once stored: each upload creates a new version, reports are
+    never edited in place, and only the case-authorized parties can download."""
+
+    __tablename__ = "investigation_reports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    case_id = Column(Integer, ForeignKey("cases.id"), nullable=False, index=True)
+    uploaded_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    title = Column(String(255), nullable=False)
+    notes = Column(Text, nullable=True)
+    version = Column(Integer, default=1)
+    original_filename = Column(String(255), nullable=False)
+    stored_filename = Column(String(255), nullable=False)
+    storage_path = Column(String(512), nullable=False)
+    file_size = Column(Integer, nullable=False)
+    mime_type = Column(String(100), nullable=True)
+    sha256 = Column(String(64), nullable=True, index=True)
+    sha512 = Column(String(128), nullable=True, index=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    case = relationship("Case", back_populates="reports")
+    uploader = relationship("User", foreign_keys=[uploaded_by])
+
+    @property
+    def case_number(self) -> str | None:
+        return self.case.case_number if self.case else None
+
+    @property
+    def case_title(self) -> str | None:
+        return self.case.title if self.case else None
+
+    @property
+    def uploader_username(self) -> str | None:
+        return self.uploader.username if self.uploader else None
+
+    @property
+    def owner_username(self) -> str | None:
+        return self.case.owner.username if self.case and self.case.owner else None
+
+
+class InvestigatorFeedback(Base):
+    """Feedback submitted by the investigator about a final report.
+
+    Stored completely separately from the report and the evidence: writing
+    feedback can never modify either."""
+
+    __tablename__ = "investigator_feedback"
+
+    id = Column(Integer, primary_key=True, index=True)
+    case_id = Column(Integer, ForeignKey("cases.id"), nullable=False, index=True)
+    report_id = Column(Integer, ForeignKey("investigation_reports.id"), nullable=True)
+    investigator_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    category = Column(String(100), nullable=False)
+    description = Column(Text, nullable=False)
+    remarks = Column(Text, nullable=True)
+    # Admin response to this feedback (revised reports are separate uploads)
+    response = Column(Text, nullable=True)
+    responded_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    responded_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    case = relationship("Case", back_populates="feedback")
+    report = relationship("InvestigationReport")
+    investigator = relationship("User", foreign_keys=[investigator_id])
+    responder = relationship("User", foreign_keys=[responded_by])
+
+    @property
+    def case_number(self) -> str | None:
+        return self.case.case_number if self.case else None
+
+    @property
+    def case_title(self) -> str | None:
+        return self.case.title if self.case else None
+
+    @property
+    def investigator_username(self) -> str | None:
+        return self.investigator.username if self.investigator else None
+
+
+class CaseNotification(Base):
+    """In-app notification (submission received, report ready, review outcome)."""
+
+    __tablename__ = "case_notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    case_id = Column(Integer, ForeignKey("cases.id"), nullable=True, index=True)
+    kind = Column(String(50), nullable=False)  # submission | review | report | feedback | share
+    message = Column(String(500), nullable=False)
+    is_read = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    user = relationship("User")
+    case = relationship("Case", back_populates="notifications")
+
+    @property
+    def case_number(self) -> str | None:
+        return self.case.case_number if self.case else None
 
 
 class Evidence(Base):

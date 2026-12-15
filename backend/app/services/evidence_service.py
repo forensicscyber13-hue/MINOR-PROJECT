@@ -1,18 +1,21 @@
 import json
 from pathlib import Path
 from datetime import datetime
-from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from sqlalchemy.orm import Session, joinedload, selectinload
 from app import models, schemas
 from app.utils import file_handler, metadata_extractor, hash_utils
 from app.config import settings
 
 
-def create_case(db: Session, case_in: schemas.CaseCreate, owner_id: int) -> models.Case:
+def create_case(db: Session, case_in: schemas.CaseCreate, owner_id: int,
+                status: str | None = None) -> models.Case:
     case = models.Case(
         case_number=case_in.case_number,
         title=case_in.title,
         description=case_in.description,
         owner_id=owner_id,
+        **({"status": status} if status else {}),
     )
     db.add(case)
     db.commit()
@@ -24,13 +27,45 @@ def create_case(db: Session, case_in: schemas.CaseCreate, owner_id: int) -> mode
 
 
 def get_case(db: Session, case_id: int) -> models.Case | None:
-    return db.query(models.Case).filter(models.Case.id == case_id).first()
+    """Single case with the relationships the API serializers touch."""
+    return (
+        db.query(models.Case)
+        .options(
+            joinedload(models.Case.owner),
+            joinedload(models.Case.assigned_investigator),
+            joinedload(models.Case.reviewer),
+            selectinload(models.Case.assignments),
+        )
+        .filter(models.Case.id == case_id)
+        .first()
+    )
 
 
 def list_cases(db: Session, user) -> list[models.Case]:
+    """All cases for an Administrator; owner/assigned/shared cases otherwise."""
+    q = db.query(models.Case).options(
+        joinedload(models.Case.owner),
+        joinedload(models.Case.assigned_investigator),
+        joinedload(models.Case.reviewer),
+        selectinload(models.Case.assignments),
+    )
     if user.role == "admin":
-        return db.query(models.Case).all()
-    return db.query(models.Case).filter(models.Case.owner_id == user.id).all()
+        return q.all()
+    shared_case_ids = (
+        db.query(models.CaseAssignment.case_id)
+        .filter(models.CaseAssignment.user_id == user.id)
+        .subquery()
+    )
+    return (
+        q.filter(
+            or_(
+                models.Case.owner_id == user.id,
+                models.Case.assigned_to == user.id,
+                models.Case.id.in_(shared_case_ids),
+            )
+        )
+        .all()
+    )
 
 
 def ingest_evidence(

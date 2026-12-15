@@ -47,6 +47,12 @@ class Settings:
         ".tiff", ".pst", ".ost", ".eml", ".msg", ".db", ".sqlite", ".exe",
         ".dll", ".bin", ".img", ".iso", ".dmg", ".vmdk", ".vhd", ".vhdx",
     }
+    # Final analysed reports the Administrator may upload (document formats
+    # only — no executables/disk images inside the report store).
+    REPORT_EXTENSIONS: set = {
+        ".pdf", ".doc", ".docx", ".txt", ".rtf", ".md",
+        ".xlsx", ".csv", ".zip",
+    }
 
     # Forensic constants
     HASH_ALGORITHMS: list = ["sha256", "sha512"]

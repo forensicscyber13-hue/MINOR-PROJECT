@@ -27,7 +27,7 @@ EvidenceFusion AI addresses this by combining ingestion, verification, correlati
 - Reconstruct incident timelines and map attack patterns to MITRE ATTACK.
 - Generate AI-assisted investigation summaries, clearly separated from verified findings.
 - Record every action in a chain-of-custody audit log with user, timestamp and resource.
-- Enforce authentication and role-based access control (admin / investigator / viewer).
+- Enforce authentication and role-based access control (administrator / investigator).
 - Deliver a responsive, accessible, themeable UI with loading, empty and error states everywhere.
 
 ## ✨ 3. Features
@@ -43,6 +43,9 @@ EvidenceFusion AI addresses this by combining ingestion, verification, correlati
 | Timeline Reconstruction | ThreatReplay event timeline with MITRE ATTACK mapping and Plotly visualization. |
 | AI Investigation Summaries | Gemini-powered summaries, labelled AI-assisted, server-side key only. |
 | Chain of Custody | Immutable audit log of every action (who, what, when, which resource). |
+| Admin ↔ Investigator Workflow | Investigators submit cases (unique `SUB-…` reference) → admin accepts/rejects/requests info with a unique case number → examination → final report → feedback → closure across a 10-status lifecycle. |
+| Final Reports & Feedback | Admin uploads immutable report versions; investigators track status, download reports and file feedback (stored separately — evidence and reports are never edited). |
+| Role-Side Notifications | Assignment, review, report and feedback events push in-app notifications to the right users. |
 | Full Auth Lifecycle | Register, login/logout, password reset, email verification, delete account, data-deletion request. |
 | API Keys | Hashed, expiring programmatic credentials with full create/delete lifecycle. |
 | 4 Themes | forensic-dark, ocean-deep, forest-guardian, midnight-violet. |
@@ -96,6 +99,49 @@ The platform follows an ingest-once, verify-always architecture with three integ
 4. **AntiTrace** re-verifies integrity and surfaces metadata anomalies.
 5. **Gemini** produces an AI-assisted summary, clearly labelled as such.
 6. Every step is written to the **chain-of-custody audit log**.
+
+### Two-Role Case Workflow (Administrator ↔ Investigator)
+
+```text
+ INVESTIGATOR                              ADMINISTRATOR
+ -------------                             -------------
+ Submit New Case ──► SUB-YYYYMMDD-XXXXXX
+ (title, nature, request, evidence,          review queue
+  remarks) → pending_review ────────────►  accept │ reject │ request_info
+      ▲                                          │
+      │ respond (additional_info_required) ◄─────┘
+      └──► pending_review ──────────────►  accept + UNIQUE case number
+                                                   │ (duplicate → 409)
+                                                   ▼
+                        accepted → under_examination → report_in_progress
+                                                   │
+                        admin runs AntiTrace / EvidenceFusion / ThreatReplay,
+                        uploads final report ──────► report_ready
+                                                   │
+ INVESTIGATOR: track status, download report,      │
+ file feedback (own table, never edits the
+ report/evidence) ──► feedback_submitted ◄─────────┘ admin responds /
+                                                   revised report version
+                        closed ◄────────────────── admin closes
+```
+
+- **Ten lifecycle statuses** on both dashboards: `submitted`, `pending_review`,
+  `accepted`, `rejected`, `additional_info_required`, `under_examination`,
+  `report_in_progress`, `report_ready`, `feedback_submitted`, `closed`.
+- **Authorization is server-side**: `ensure_case_access()` in
+  `backend/app/deps.py` gates every case/evidence/report read and download
+  (owner, assigned, explicitly shared, or admin) — changing a Case ID, Report
+  ID, URL or API request yields `403`, not data.
+- **Admin-only surface**: all cases, review queue, engines (EvidenceFusion,
+  AntiTrace, ThreatReplay), AI summaries, audit log, report upload, investigator
+  management, assignment/sharing, feedback responses.
+- **Investigator surface**: submit case, my cases, status tracking, evidence on
+  accessible cases, download final reports, feedback + history, notifications.
+- **Startup migration** (`migrate_legacy_roles_and_statuses` in
+  `backend/app/main.py`, idempotent): any legacy `viewer` account is re-homed as
+  `investigator`; legacy `open`/`archived` case rows become `closed` (unknown
+  statuses become `pending_review`); the seed creates exactly two accounts —
+  admin + investigator.
 
 ### Architecture Overview
 
@@ -164,9 +210,13 @@ MINOR_PROJECT/
 │       ├── schemas.py          # Pydantic schemas
 │       ├── security.py         # JWT create/decode
 │       ├── auth.py             # bcrypt password hashing
-│       ├── deps.py             # get_current_user, require_role
-│       ├── routers/            # auth, cases, evidence, anti-trace,
-│       │                       # threat-replay, investigation, audit, users
+│       ├── deps.py             # get_current_user, require_role, require_admin,
+│       │                       # ensure_case_access (per-case authorization)
+│       ├── notify.py           # in-app notification helper
+│       ├── routers/            # auth, cases (submit/review/assign/share),
+│       │                       # evidence, anti-trace, threat-replay,
+│       │                       # investigation, audit, reports, feedback,
+│       │                       # notifications, users
 │       ├── services/           # evidence, anti-trace, threat-replay, ai
 │       └── utils/              # file_handler, hash_utils, metadata_extractor
 │
@@ -177,7 +227,9 @@ MINOR_PROJECT/
 │       ├── services/api.js     # Axios API client
 │       ├── context/            # AuthContext, ThemeContext
 │       ├── components/         # DocumentViewer, CookieConsent, ...
-│       ├── pages/              # Login, Dashboard, Cases, Evidence, ...
+│       ├── pages/              # Login, Dashboard, Cases, SubmitCase,
+│       │                       # Submissions, Evidence, Reports,
+│       │                       # Investigators, Feedback, Notifications, ...
 │       ├── utils/errors.js     # Shared API error formatter
 │       └── index.css           # 4 CSS-variable themes
 │
@@ -243,7 +295,7 @@ npm run build        # backend serves /frontend/dist automatically
 - **Application:** http://127.0.0.1:8000
 - **API docs:** http://127.0.0.1:8000/docs
 - **Health:** http://127.0.0.1:8000/health
-- **Accounts:** use **Create an account** on the login screen (a default admin is seeded for local development; no credentials are published anywhere)
+- **Accounts:** use **Create an account** on the login screen (new accounts are always *Investigator*; a default **admin + investigator** pair is seeded for local development — credentials exist only in the backend seed and are never published anywhere)
 
 ## 🧪 10. Testing and Verification
 
@@ -253,12 +305,25 @@ Every check below runs against the **live production deployment**.
 |-------|------|--------|
 | Offline case-study parsing | `test_documents.py` | 10/10 documents · 13 sections · findings + graph |
 | Local API round-trip | `test_api.py` | auth, cases, evidence, content — pass |
-| Live API endpoint sweep | `sweep_api.py` | **17/17 endpoints OK** |
+| Live API endpoint sweep | `sweep_api.py` | **17/17 endpoints OK** (local + live) |
+| Admin↔Investigator API workflow | `_smoke/workflow_api_test.py` | **56/56 checks PASS** (fresh DB, local) |
+| Admin↔Investigator UI workflow (16 checks) | `_smoke/workflow_ui_test.js` | **16/16 PASS · 0 unexpected HTTP errors** |
 | Route audit (console/network) | `_smoke/route_audit.js` | **9/9 routes clean · 0 console errors** |
 | Interaction audit (full journeys) | `_smoke/interact_audit.js` | **22/22 flows PASS · 0 console errors** |
 | Mobile audit 390×844 | `_smoke/mobile_audit.js` | **5/5 PASS · 0 console errors** |
 | Live data integrity | `check_live.py` | **10/10 documents live** |
 | Secret/credential scan | bundle + repo grep | clean — no keys, no passwords |
+
+The 16-check UI workflow runs headless Chromium against the production bundle
+(`frontend/dist-test`) served same-origin by `local_serve.py` and proxied to a
+**local uvicorn with a fresh SQLite DB** — it covers: viewer removed from
+registration/login, role-split navigation, submission with evidence → `SUB-…`
+reference, admin review (request-info → investigator response → accept with
+duplicate-number 409), cross-investigator 403 on case/evidence/report APIs,
+assignment + notification, evidence upload when assigned, engine/audit gating,
+report upload → `report_ready`, report download, feedback round-trip
+(investigator files → admin responds → report version untouched), notifications
+mark-all-read, and all 10 lifecycle statuses on both dashboards.
 
 ```powershell
 # Offline: parse all 10 documents (13 sections + findings + graph)
@@ -271,10 +336,14 @@ python test_live.py
 python check_live.py
 
 # API sweep + Playwright audits
-python sweep_api.py
-node _smoke/route_audit.js
+python sweep_api.py                 # add SWEEP_BASE=http://127.0.0.1:8005 for local
+node _smoke/route_audit.js          # TARGET=http://127.0.0.1:9001 for local
 node _smoke/interact_audit.js
 node _smoke/mobile_audit.js
+
+# Two-role workflow tests (local only — they mutate data)
+python _smoke/workflow_api_test.py        # needs uvicorn on :8005, fresh DB
+node _smoke/workflow_ui_test.js           # needs local_serve.py on :9001 + backend
 ```
 
 > **Render note:** every git push redeploys the backend and wipes the free-tier SQLite DB.
@@ -314,7 +383,11 @@ Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - [X] Privacy / terms / refund / contact / team pages + custom 404
 - [X] Mobile-responsive layout (390 px) with drawer navigation
 - [X] Chain-of-custody audit log UI
-- [X] Automated QA: 17 API + 9 routes + 22 interactions + 5 mobile checks
+- [X] Two-role Admin ↔ Investigator workflow (submit → review → examine → report → feedback → close)
+- [X] Submission review queue with unique case numbers + 10-status lifecycle
+- [X] Final report upload (immutable versions) + investigator feedback + notifications
+- [X] Server-side per-case authorization (owner / assigned / shared) on every API
+- [X] Automated QA: 17 API + 56 workflow API + 16 workflow UI + 9 routes + 22 interactions + 5 mobile checks
 - [X] Auto-seeding backend (demo data restores itself after every deploy)
 - [X] Netlify + Render deployment, GitHub-published source
 - [X] Final submission report (HTML + A4 PDF)

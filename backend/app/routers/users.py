@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app import models, schemas
 from app.auth import get_password_hash, verify_password
-from app.deps import get_current_user, require_role
+from app.deps import get_current_user, require_role, require_admin
 from app.config import settings
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -282,3 +282,96 @@ def delete_account(
     db.commit()
 
     return {"detail": "Account deleted successfully. All data has been anonymized."}
+
+
+# ---- Administrator: Investigator account management ----
+
+
+def _user_out(db: Session, user: models.User) -> schemas.AdminUserOut:
+    out = schemas.AdminUserOut.model_validate(user)
+    out.cases_owned = (
+        db.query(models.Case).filter(models.Case.owner_id == user.id).count()
+    )
+    return out
+
+
+@router.get("/", response_model=List[schemas.AdminUserOut])
+def list_users(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_admin),
+):
+    """Administrator: all accounts (only admin and investigator exist)."""
+    users = (
+        db.query(models.User)
+        .filter(models.User.username.notlike("deleted_%"))
+        .order_by(models.User.id)
+        .all()
+    )
+    return [_user_out(db, u) for u in users]
+
+
+@router.patch("/{user_id}", response_model=schemas.AdminUserOut)
+def manage_user(
+    user_id: int,
+    data: schemas.UserManageIn,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_admin),
+):
+    """Administrator activates/deactivates accounts and moves users between
+    the two roles (admin <-> investigator). The viewer role no longer exists."""
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.id == current_user.id:
+        raise HTTPException(status_code=400, detail="You cannot modify your own account here")
+
+    changed = []
+    if data.role is not None:
+        if data.role not in ("admin", "investigator"):
+            raise HTTPException(
+                status_code=400,
+                detail='role must be "admin" or "investigator" (viewer no longer exists)',
+            )
+        if data.role != user.role:
+            if user.role == "admin" and data.role != "admin":
+                admins = (
+                    db.query(models.User)
+                    .filter(models.User.role == "admin", models.User.is_active.is_(True))
+                    .count()
+                )
+                if admins <= 1:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Cannot demote the last active administrator",
+                    )
+            changed.append(f"role {user.role} -> {data.role}")
+            user.role = data.role
+
+    if data.is_active is not None and data.is_active != user.is_active:
+        if user.is_active and not data.is_active and user.role == "admin":
+            admins = (
+                db.query(models.User)
+                .filter(models.User.role == "admin", models.User.is_active.is_(True))
+                .count()
+            )
+            if admins <= 1:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cannot deactivate the last active administrator",
+                )
+        changed.append("activated" if data.is_active else "deactivated")
+        user.is_active = data.is_active
+
+    if not changed:
+        return _user_out(db, user)
+
+    db.add(models.AuditLog(
+        user_id=current_user.id,
+        action="manage_user",
+        resource_type="user",
+        resource_id=user.id,
+        details=f"Updated {user.username}: {', '.join(changed)}",
+    ))
+    db.commit()
+    db.refresh(user)
+    return _user_out(db, user)

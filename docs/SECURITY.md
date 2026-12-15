@@ -11,8 +11,8 @@
 ## Authentication & RBAC
 - Stateless JWT (HS256) with configurable expiry.
 - Passwords hashed with bcrypt.
-- Roles: `admin` (all cases), `investigator` (owned cases), `viewer` (read-only).
-- Route-level guards via `require_role(["admin", ...])`.
+- Roles: `admin` (all cases, engines, audit log, user management), `investigator` (own / assigned / shared cases only). The former `viewer` role has been removed; startup migration re-homes any surviving viewer rows as `investigator`.
+- Route-level guards via `require_role([...])` / `require_admin`; per-case authorization via `ensure_case_access()` (owner, assigned or explicitly shared — never trust a case id from the client).
 
 ## Secrets Management
 - `SECRET_KEY`, `GEMINI_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` are backend-only, loaded from `.env`.

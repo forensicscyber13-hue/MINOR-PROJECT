@@ -80,8 +80,28 @@ class ResendVerification(BaseModel):
 
 # ---- Case ----
 
+# Full lifecycle (see models.Case.status). Legacy values open/archived are
+# migrated to "closed" at boot; they remain displayable but are never set.
+CASE_STATUSES = [
+    "submitted",
+    "pending_review",
+    "accepted",
+    "rejected",
+    "additional_info_required",
+    "under_examination",
+    "report_in_progress",
+    "report_ready",
+    "feedback_submitted",
+    "closed",
+]
+
+# Statuses that sit in the Administrator's review queue.
+REVIEW_QUEUE_STATUSES = ["submitted", "pending_review", "additional_info_required"]
+
 
 class CaseCreate(BaseModel):
+    """Administrator-created case (case number assigned up-front)."""
+
     case_number: str = Field(min_length=1, max_length=100)
     title: str = Field(min_length=1, max_length=255)
     description: Optional[str] = None
@@ -101,9 +121,63 @@ class CaseOut(BaseModel):
     status: str
     owner_id: int
     created_at: datetime
+    # Submission workflow
+    submission_ref: Optional[str] = None
+    nature_of_investigation: Optional[str] = None
+    investigation_request: Optional[str] = None
+    case_details: Optional[str] = None
+    remarks: Optional[str] = None
+    submitted_at: Optional[datetime] = None
+    # Review
+    reviewed_by: Optional[int] = None
+    reviewed_at: Optional[datetime] = None
+    review_note: Optional[str] = None
+    response_note: Optional[str] = None
+    responded_at: Optional[datetime] = None
+    # Assignment
+    assigned_to: Optional[int] = None
+    # Resolved names (eager-loaded by the routers)
+    owner_username: Optional[str] = None
+    assigned_username: Optional[str] = None
+    reviewer_username: Optional[str] = None
+    shared_with_ids: List[int] = []
 
     class Config:
         from_attributes = True
+
+
+class CaseReviewIn(BaseModel):
+    """Administrator review decision on a submitted case."""
+
+    action: str  # accept | reject | request_info
+    case_number: Optional[str] = Field(default=None, max_length=100)  # required on accept
+    note: Optional[str] = Field(default=None, max_length=4000)
+
+
+class CaseStatusIn(BaseModel):
+    status: str
+
+
+class CaseAssignIn(BaseModel):
+    user_id: Optional[int] = None  # null = unassign
+
+
+class CaseShareIn(BaseModel):
+    user_id: int
+
+
+class CaseRespondIn(BaseModel):
+    """Investigator's reply when the admin requested additional information."""
+
+    response_note: str = Field(min_length=1, max_length=4000)
+
+
+class SubmissionOut(BaseModel):
+    """Result of POST /cases/submit."""
+
+    case: CaseOut
+    evidence_uploaded: int = 0
+    file_errors: List[str] = []
 
 
 # ---- Evidence ----
@@ -312,3 +386,108 @@ class UserProfileUpdate(BaseModel):
 class ChangePassword(BaseModel):
     current_password: str
     new_password: str = Field(min_length=8, max_length=128)
+
+
+# ---- Investigation Reports (Admin -> Investigator) ----
+
+
+class ReportOut(BaseModel):
+    id: int
+    case_id: int
+    case_number: Optional[str] = None
+    case_title: Optional[str] = None
+    uploaded_by: int
+    uploader_username: Optional[str] = None
+    title: str
+    notes: Optional[str]
+    version: int
+    original_filename: str
+    file_size: int
+    mime_type: Optional[str]
+    sha256: Optional[str]
+    sha512: Optional[str]
+    created_at: datetime
+    # For the "my reports" view: who the report belongs to
+    owner_username: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+# ---- Investigator Feedback ----
+
+FEEDBACK_CATEGORIES = [
+    "Report Content",
+    "Missing Information",
+    "Inconsistent Information",
+    "Suggested Additional Examination",
+    "Other",
+]
+
+
+class FeedbackCreate(BaseModel):
+    category: str = Field(min_length=1, max_length=100)
+    description: str = Field(min_length=1, max_length=8000)
+    remarks: Optional[str] = Field(default=None, max_length=4000)
+    report_id: Optional[int] = None
+
+
+class FeedbackOut(BaseModel):
+    id: int
+    case_id: int
+    case_number: Optional[str] = None
+    case_title: Optional[str] = None
+    report_id: Optional[int]
+    investigator_id: int
+    investigator_username: Optional[str] = None
+    category: str
+    description: str
+    remarks: Optional[str]
+    response: Optional[str]
+    responded_at: Optional[datetime]
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class FeedbackRespondIn(BaseModel):
+    response: str = Field(min_length=1, max_length=8000)
+
+
+# ---- Notifications ----
+
+
+class NotificationOut(BaseModel):
+    id: int
+    case_id: Optional[int]
+    case_number: Optional[str] = None
+    kind: str
+    message: str
+    is_read: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# ---- Admin user management ----
+
+
+class UserManageIn(BaseModel):
+    is_active: Optional[bool] = None
+    role: Optional[str] = None  # admin | investigator (viewer no longer exists)
+
+
+class AdminUserOut(BaseModel):
+    id: int
+    email: str
+    username: str
+    role: str
+    is_active: bool
+    is_verified: bool
+    created_at: datetime
+    cases_owned: int = 0
+
+    class Config:
+        from_attributes = True

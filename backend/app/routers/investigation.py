@@ -3,20 +3,22 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app import models
 from app.services import ai_service, evidence_service, anti_trace_service, threat_replay_service
-from app.deps import get_current_user
+from app.deps import require_admin
 from app.schemas import InvestigationSummaryOut
 
 router = APIRouter(prefix="/investigation", tags=["investigation"])
 
 
+# The AI-assisted investigation summary is part of the Administrator's
+# examination toolkit; its output is labelled AI-assisted in the report.
+
+
 @router.get("/case/{case_id}/summary", response_model=InvestigationSummaryOut)
 def investigation_summary(case_id: int, db: Session = Depends(get_db),
-                          current_user: models.User = Depends(get_current_user)):
+                          current_user: models.User = Depends(require_admin)):
     case = db.query(models.Case).filter(models.Case.id == case_id).first()
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
-    if current_user.role != "admin" and case.owner_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not authorized")
 
     # Gather verified findings (NOT AI-generated)
     verified_findings = []

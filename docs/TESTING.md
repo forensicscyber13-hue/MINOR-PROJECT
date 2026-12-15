@@ -8,13 +8,17 @@
 
 ### 2. Authentication
 - [ ] Login with a locally seeded account (see `backend/app/main.py` → `seed_default_users`) → receives JWT
-- [ ] Login with a viewer-role account → receives JWT but cannot access `/audit/` (403)
+- [ ] The removed `viewer` account no longer exists → login fails with 400
+- [ ] Registering with `role: "viewer"` (or `role: "admin"`) → account is created as `investigator`
 - [ ] Invalid credentials → 400
 - [ ] Expired/missing token on protected route → 401
 
 ### 3. Cases
-- [ ] Create a case → appears in case list
-- [ ] Viewer cannot create/edit cases (RBAC enforced on router if applied)
+- [ ] Administrator: create a case → appears in case list with status `accepted`
+- [ ] Investigator: submit a case → receives a unique `SUB-…` reference, status `pending_review`
+- [ ] Investigator sees only their own / assigned / shared cases (cross-access → 403)
+- [ ] Administrator accepts a submission with a unique case number → duplicate number → 409
+- [ ] Administrator can set any of the 10 lifecycle statuses; invalid status → 400
 
 ### 4. Evidence (EvidenceFusion engine)
 - [ ] Upload a file → stored as working copy, SHA-256 + SHA-512 computed
@@ -39,7 +43,32 @@
 
 ### 8. Audit
 - [ ] Open audit log → entries for upload, verify, event-add, summary visible
-- [ ] Admin/investigator can view; viewer access restricted
+- [ ] Administrator only (investigator → 403); the full trail is an Admin module
+
+### 9. Reports, feedback & notifications
+- [ ] Admin uploads a final report (PDF/DOCX/TXT/…) → case becomes `report_ready`, participants notified
+- [ ] Report file type outside the allow-list (e.g. `.html`) → 400; oversized file → 400
+- [ ] Investigator on the case downloads the report; an unrelated investigator → 403
+- [ ] Each re-upload creates a new immutable version (`v1`, `v2`, …)
+- [ ] Investigator files feedback only while status is `report_ready`/`feedback_submitted` → stored in its own table (report version unchanged)
+- [ ] Admin responds to feedback → visible to the filing investigator
+- [ ] Assignment/share grants access (investigator now sees case + evidence + notifications); unassign/revoke removes it
+- [ ] Notifications: mark one / mark all read — only ever the caller's own rows
+
+### 10. Admin ↔ Investigator workflow (automated)
+- `python _smoke/workflow_api_test.py` — **56 API checks** against a local
+  uvicorn on a fresh DB: submission → request-info → respond → accept (duplicate
+  case number 409), cross-investigator denials (403 on case, evidence and report
+  APIs), admin-only engines/audit/users gates, viewer removal, forced
+  `investigator` registration role, report upload/download authorization,
+  feedback rules, notifications, upload validation and review-queue guards.
+- `node _smoke/workflow_ui_test.js` — **16 browser checks** (2 investigator
+  accounts + 1 admin) against the production bundle via `local_serve.py`:
+  viewer removed from register/login, role-split navigation, submit with
+  evidence → `SUB-…` reference, review round-trip, unique case number with 409,
+  cross-access denial, assignment + notification, evidence access when
+  assigned, engine gating, report upload/download, feedback round-trip,
+  notifications mark-all-read and the 10-status lifecycle on both dashboards.
 
 ## Automated Testing
 No pytest suite is included in this delivery. To add:

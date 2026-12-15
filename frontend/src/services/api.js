@@ -92,7 +92,58 @@ export const casesAPI = {
   list: () => api.get('/cases/'),
   create: (data) => api.post('/cases/', data),
   get: (id) => api.get(`/cases/${id}`),
-  update: (id, data) => api.put(`/cases/${id}`, data),
+  update: (id, data) => api.patch(`/cases/${id}`, data),
+}
+
+/* ---- Submission workflow (Investigator -> Admin review) ---- */
+export const submissionsAPI = {
+  // multipart: title, nature_of_investigation, investigation_request,
+  // description, case_details, remarks, files[]
+  submit: (formData) =>
+    api.post('/cases/submit', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  review: (id, data) => api.post(`/cases/${id}/review`, data),
+  respond: (id, data) => api.post(`/cases/${id}/respond`, data),
+  setStatus: (id, status) => api.post(`/cases/${id}/status`, { status }),
+  assign: (id, userId) => api.post(`/cases/${id}/assign`, { user_id: userId }),
+  share: (id, userId) => api.post(`/cases/${id}/share`, { user_id: userId }),
+  unshare: (id, userId) => api.delete(`/cases/${id}/share/${userId}`),
+}
+
+/* ---- Final analysed reports (Admin uploads, case parties download) ---- */
+export const reportsAPI = {
+  all: () => api.get('/reports/'),
+  mine: () => api.get('/reports/mine'),
+  byCase: (caseId) => api.get(`/cases/${caseId}/reports`),
+  upload: (caseId, formData) =>
+    api.post(`/cases/${caseId}/reports`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  get: (id) => api.get(`/reports/${id}`),
+  download: (id) => api.get(`/reports/${id}/download`, { responseType: 'blob' }),
+}
+
+/* ---- Investigator feedback (stored separately from the report) ---- */
+export const feedbackAPI = {
+  all: () => api.get('/feedback/'),
+  mine: () => api.get('/feedback/mine'),
+  byCase: (caseId) => api.get(`/cases/${caseId}/feedback`),
+  submit: (caseId, data) => api.post(`/cases/${caseId}/feedback`, data),
+  respond: (id, response) => api.post(`/feedback/${id}/respond`, { response }),
+}
+
+/* ---- In-app notifications ---- */
+export const notificationsAPI = {
+  list: () => api.get('/notifications/'),
+  markRead: (id) => api.post(`/notifications/${id}/read`),
+  markAllRead: () => api.post('/notifications/read-all'),
+}
+
+/* ---- Administrator: account management ---- */
+export const adminUsersAPI = {
+  list: () => api.get('/users/'),
+  update: (id, data) => api.patch(`/users/${id}`, data),
 }
 
 export const evidenceAPI = {
