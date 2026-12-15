@@ -24,15 +24,15 @@ inv = login("investigator", "Investigator@123")
 check("admin login", bool(admin))
 check("investigator login", bool(inv))
 
-# Viewer must be gone (bad credentials -> 400 from this API)
-r = requests.post(f"{BASE}/auth/login", json={"username": "viewer", "password": "Viewer@123"}, timeout=15)
-check("viewer account removed", r.status_code in (400, 401), r.status_code)
+# Unknown credentials must be rejected (bad login -> 400 from this API)
+r = requests.post(f"{BASE}/auth/login", json={"username": "ghost", "password": "Ghost@1234"}, timeout=15)
+check("unknown account login rejected", r.status_code in (400, 401), r.status_code)
 
 # Registration never honours a client-supplied role: only investigator exists
 r = requests.post(f"{BASE}/auth/register", json={
     "email": "x1@test.local", "username": "xxx1", "password": "Test@1234",
-    "role": "viewer"}, timeout=15)
-check("register: viewer role forced to investigator",
+    "role": "superuser"}, timeout=15)
+check("register: client-supplied role forced to investigator",
       r.status_code == 200 and r.json().get("role") == "investigator",
       f"{r.status_code} {r.text[:120]}")
 r = requests.post(f"{BASE}/auth/register", json={

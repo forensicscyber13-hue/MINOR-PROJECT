@@ -1,7 +1,7 @@
 /* Reproduce/verify the dual-session bug:
    One browser profile shares localStorage between tabs. Logging in as a second
    account in tab B used to overwrite the token tab A's API calls read →
-   "Insufficient permissions" 403 while the sidebar still showed the old role.
+   permission-denied 403 while the sidebar still showed the old role.
 
    Run:  node dual_session_test.js            (against local proxy :9001)
          TARGET=https://minor-project-8i9f.netlify.app node dual_session_test.js  (live, read-only logins) */
@@ -47,15 +47,31 @@ async function login(page, u, p) {
     p.on('response', (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.request().method()} ${r.url().replace(BASE, '')} [${tag}]`); });
   }
 
-  /* 1. admin logs in tab A, opens Investigators — must list both accounts */
-  await step(1, 'admin tab: /investigators lists the accounts', async () => {
+  /* 1. admin logs in tab A — Investigators must list both accounts, and the
+     Reports page (the two screenshot pages) must render with no error banner
+     and no retired-role info */
+  await step(1, 'admin tab: investigators + reports clean', async () => {
     await login(adminTab, 'admin', 'Admin@123');
     await adminTab.goto(BASE + '/investigators', { waitUntil: 'load', timeout: 60000 });
-    await adminTab.waitForTimeout(1500);
-    const t = await bodyText(adminTab);
-    if (/insufficient permissions/i.test(t)) fail('admin already blocked on /investigators');
+    let t = '';
+    for (let i = 0; i < 15; i++) {
+      await adminTab.waitForTimeout(1000);
+      t = await bodyText(adminTab);
+      if (/investigator/.test(t)) break;
+    }
+    if (await adminTab.locator('[role=alert]').count()) fail('admin tab shows an error banner on /investigators');
     if (!/investigator/.test(t)) fail('accounts not listed');
-    return 'listed';
+    if (/viewer/i.test(t)) fail('retired role info still shown on /investigators');
+    await adminTab.goto(BASE + '/reports', { waitUntil: 'load', timeout: 60000 });
+    let rt = '';
+    for (let i = 0; i < 15; i++) {
+      await adminTab.waitForTimeout(1000);
+      rt = await bodyText(adminTab);
+      if (/Investigation Reports/i.test(rt)) break;
+    }
+    if (!/Investigation Reports/i.test(rt)) fail('reports page did not render');
+    if (await adminTab.locator('[role=alert]').count()) fail('reports page shows an error banner');
+    return 'accounts listed; reports page clean';
   });
 
   /* 2. SAME browser: second tab logs out the shared session, then logs in as
@@ -81,12 +97,16 @@ async function login(page, u, p) {
     const navBtn = adminTab.locator('nav button:has-text("Investigators")');
     if (await navBtn.count()) await navBtn.first().click();
     else await adminTab.goto(BASE + '/investigators', { waitUntil: 'load', timeout: 60000 });
-    await adminTab.waitForTimeout(1800);
-    const t = await bodyText(adminTab);
-    if (/insufficient permissions/i.test(t)) fail('BUG reproduced: admin tab got "Insufficient permissions" (token hijacked by tab B)');
+    let t = '';
+    for (let i = 0; i < 15; i++) {
+      await adminTab.waitForTimeout(1000);
+      t = await bodyText(adminTab);
+      if (/administrators/i.test(t)) break;
+    }
     if (!adminTab.url().includes('/investigators')) fail('not on /investigators: ' + adminTab.url());
-    if (!/insufficient permissions/i.test(t) && !/administrators/i.test(t)) fail('admin accounts not listed');
-    return 'no 403, admin session intact';
+    if (await adminTab.locator('[role=alert]').count()) fail('BUG reproduced: admin tab shows an error banner (session hijacked by tab B)');
+    if (!/administrators/i.test(t)) fail('admin accounts not listed');
+    return 'no error banner, admin session intact';
   });
 
   /* 4. both dashboards correct simultaneously (client-side nav, no reload) */

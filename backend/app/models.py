@@ -13,8 +13,8 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     username = Column(String(100), unique=True, index=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
-    # Two roles only: admin | investigator. The legacy "viewer" role is removed;
-    # startup migration re-homes any surviving viewer rows as investigator.
+    # Two roles only: admin | investigator; the startup migration normalizes
+    # any other role value to investigator.
     role = Column(String(50), nullable=False, default="investigator")
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)  # email verification

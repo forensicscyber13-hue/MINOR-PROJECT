@@ -7,8 +7,7 @@ All mutating endpoints require a Bearer JWT (`Authorization: Bearer <token>`).
 Obtain a token via `POST /auth/login`.
 
 **Two roles only:** `admin` (full workspace) and `investigator` (own /
-assigned / shared cases). The former `viewer` role was removed — any surviving
-viewer row is re-homed as `investigator` by the startup migration. Per-case
+assigned / shared cases). Per-case
 authorization (`ensure_case_access`) is re-checked server-side on every
 case/evidence/report request — never trusted from the UI.
 
@@ -20,7 +19,7 @@ case/evidence/report request — never trusted from the UI.
 Register a new user.
 Body: `{ email, username, password }`
 Response: `UserOut` — **role is always `investigator`**; any `role` sent by the
-client (`viewer`, `admin`) is ignored. Administrator accounts are provisioned
+client is ignored. Administrator accounts are provisioned
 via `PATCH /users/{id}` by an admin.
 
 ### POST /auth/login
@@ -247,8 +246,8 @@ List all accounts (id, username, email, role, is_active, case counts).
 Response: `AdminUserOut[]`
 
 ### PATCH /users/{user_id}
-Enable/disable an account or switch role between `admin` and `investigator`
-(the `viewer` role no longer exists → 400). Last-active-admin guards apply.
+Enable/disable an account or switch role between `admin` and `investigator`.
+Last-active-admin guards apply.
 Body: `{ role?, is_active? }`. Response: `AdminUserOut`
 
 ---
@@ -271,9 +270,9 @@ Body: `{ role?, is_active? }`. Response: `AdminUserOut`
 ---
 
 ## Error Responses
-- `400` — validation / bad request (incl. removed `viewer` login, invalid status)
+- `400` — validation / bad request (incl. invalid login credentials, invalid status)
 - `401` — unauthenticated (invalid or missing token)
-- `403` — insufficient permissions (RBAC or case-access denial)
+- `403` — access denied (RBAC or case-access denial)
 - `404` — resource not found (also used for other users' notifications)
 - `409` — conflict (duplicate case number on accept)
 - `410` — evidence content no longer available (purged working copy)

@@ -318,7 +318,7 @@ def manage_user(
     current_user: models.User = Depends(require_admin),
 ):
     """Administrator activates/deactivates accounts and moves users between
-    the two roles (admin <-> investigator). The viewer role no longer exists."""
+    the two roles (admin <-> investigator)."""
     user = db.query(models.User).filter(models.User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -330,7 +330,7 @@ def manage_user(
         if data.role not in ("admin", "investigator"):
             raise HTTPException(
                 status_code=400,
-                detail='role must be "admin" or "investigator" (viewer no longer exists)',
+                detail='role must be "admin" or "investigator"',
             )
         if data.role != user.role:
             if user.role == "admin" and data.role != "admin":

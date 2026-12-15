@@ -8,8 +8,7 @@
 
 ### 2. Authentication
 - [ ] Login with a locally seeded account (see `backend/app/main.py` → `seed_default_users`) → receives JWT
-- [ ] The removed `viewer` account no longer exists → login fails with 400
-- [ ] Registering with `role: "viewer"` (or `role: "admin"`) → account is created as `investigator`
+- [ ] Registering with a client-supplied `role` (e.g. `"admin"`) → account is created as `investigator`
 - [ ] Invalid credentials → 400
 - [ ] Expired/missing token on protected route → 401
 
@@ -59,12 +58,13 @@
 - `python _smoke/workflow_api_test.py` — **56 API checks** against a local
   uvicorn on a fresh DB: submission → request-info → respond → accept (duplicate
   case number 409), cross-investigator denials (403 on case, evidence and report
-  APIs), admin-only engines/audit/users gates, viewer removal, forced
+  APIs), admin-only engines/audit/users gates, forced
   `investigator` registration role, report upload/download authorization,
   feedback rules, notifications, upload validation and review-queue guards.
 - `node _smoke/workflow_ui_test.js` — **16 browser checks** (2 investigator
   accounts + 1 admin) against the production bundle via `local_serve.py`:
-  viewer removed from register/login, role-split navigation, submit with
+  registration without a role choice, rejected unknown login, role-split
+  navigation, submit with
   evidence → `SUB-…` reference, review round-trip, unique case number with 409,
   cross-access denial, assignment + notification, evidence access when
   assigned, engine gating, report upload/download, feedback round-trip,

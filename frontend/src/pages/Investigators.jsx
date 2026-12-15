@@ -101,7 +101,7 @@ export default function Investigators() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="card card-hover">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Administrators
@@ -119,13 +119,6 @@ export default function Investigators() {
             {loading ? '–' : investigators}
           </p>
           <p className="mt-1.5 text-xs text-[var(--text-muted)]">Submit &amp; track cases</p>
-        </div>
-        <div className="card card-hover">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Viewer Role
-          </p>
-          <p className="mt-2 text-3xl font-bold tabular-nums text-[var(--text-muted)]">Removed</p>
-          <p className="mt-1.5 text-xs text-[var(--text-muted)]">No longer exists anywhere</p>
         </div>
       </div>
 

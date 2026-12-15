@@ -391,8 +391,8 @@ fill(P[77],
 fill(P[83],
      "The study covers desktop and document evidence only: DOCX, PDF, "
      "plain text, Markdown, CSV, JSON, XML and HTML files. It covers a "
-     "single-investigator workflow with three roles (administrator, "
-     "investigator and viewer), one deployment of the web application, and "
+     "single-investigator workflow with two roles (administrator "
+     "and investigator), one deployment of the web application, and "
      "the ten case studies prepared for this project. Functionally it "
      "covers ingestion, hashing, metadata reading, text extraction, "
      "parsing, correlation, timeline reconstruction, MITRE mapping, "
@@ -839,7 +839,7 @@ fill(P[242],
 fill(P[245],
      "The identified threats are credential stuffing against weak "
      "passwords, injection through unsanitised input, token theft, "
-     "privilege escalation from viewer to administrator, cross-site request "
+     "privilege escalation between roles, cross-site request "
      "forgery, and accidental disclosure of secrets through the front-end "
      "bundle or the repository. The attack surface is deliberately small: "
      "one API, one static site, no file execution and no third-party "

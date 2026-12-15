@@ -229,10 +229,10 @@ def seed_default_users():
 
 @app.on_event("startup")
 def migrate_legacy_roles_and_statuses():
-    """Retire the removed viewer role and the legacy case statuses.
+    """Normalize stray account roles and the legacy case statuses.
 
-    * Any surviving `viewer` account is re-homed as `investigator` (the role
-      itself no longer exists anywhere in the system).
+    * Any account whose role is not `admin`/`investigator` is re-homed as
+      `investigator` — only those two roles exist in the system.
     * Legacy `open` / `archived` cases move to `closed` so every row uses
       the submission lifecycle: submitted, pending_review, accepted, rejected,
       additional_info_required, under_examination, report_in_progress,
@@ -241,13 +241,13 @@ def migrate_legacy_roles_and_statuses():
     """
     db = next(get_db())
     try:
-        viewers = (
+        stray = (
             db.query(models.User)
             .filter(models.User.role.notin_(("admin", "investigator")))
             .all()
         )
-        for u in viewers:
-            print(f"[migrate] re-homed legacy role '{u.role}' -> investigator ({u.username})")
+        for u in stray:
+            print(f"[migrate] normalized account role '{u.role}' -> investigator ({u.username})")
             u.role = "investigator"
         legacy_cases = (
             db.query(models.Case)

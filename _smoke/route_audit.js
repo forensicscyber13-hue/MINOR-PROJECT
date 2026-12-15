@@ -35,6 +35,12 @@ const ROUTES = [
   await page.click('button[type=submit]');
   await page.waitForURL((u) => !/login/.test(u.toString()), { timeout: 30000 }).catch(() => {});
   console.log('logged in ->', page.url());
+  // A failed login (dead network, bad creds) would otherwise silently audit
+  // the login page for every route and still exit 0 — refuse to report on it.
+  if (/login/.test(page.url())) {
+    console.error('FATAL: login did not complete — still on ' + page.url());
+    process.exit(1);
+  }
 
   for (const route of ROUTES) {
     consoleErrors.length = 0;

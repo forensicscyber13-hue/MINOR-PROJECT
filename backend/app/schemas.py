@@ -476,7 +476,7 @@ class NotificationOut(BaseModel):
 
 class UserManageIn(BaseModel):
     is_active: Optional[bool] = None
-    role: Optional[str] = None  # admin | investigator (viewer no longer exists)
+    role: Optional[str] = None  # admin | investigator
 
 
 class AdminUserOut(BaseModel):

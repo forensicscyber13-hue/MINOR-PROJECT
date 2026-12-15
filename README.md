@@ -138,8 +138,8 @@ The platform follows an ingest-once, verify-always architecture with three integ
 - **Investigator surface**: submit case, my cases, status tracking, evidence on
   accessible cases, download final reports, feedback + history, notifications.
 - **Startup migration** (`migrate_legacy_roles_and_statuses` in
-  `backend/app/main.py`, idempotent): any legacy `viewer` account is re-homed as
-  `investigator`; legacy `open`/`archived` case rows become `closed` (unknown
+  `backend/app/main.py`, idempotent): any account role outside admin/investigator
+  is normalized to `investigator`; legacy `open`/`archived` case rows become `closed` (unknown
   statuses become `pending_review`); the seed creates exactly two accounts —
   admin + investigator.
 - **Both roles in one browser**: each tab pins its own session in
@@ -322,8 +322,8 @@ Every check below runs against the **live production deployment**.
 
 The 16-check UI workflow runs headless Chromium against the production bundle
 (`frontend/dist-test`) served same-origin by `local_serve.py` and proxied to a
-**local uvicorn with a fresh SQLite DB** — it covers: viewer removed from
-registration/login, role-split navigation, submission with evidence → `SUB-…`
+**local uvicorn with a fresh SQLite DB** — it covers: role-split navigation,
+submission with evidence → `SUB-…`
 reference, admin review (request-info → investigator response → accept with
 duplicate-number 409), cross-investigator 403 on case/evidence/report APIs,
 assignment + notification, evidence upload when assigned, engine/audit gating,

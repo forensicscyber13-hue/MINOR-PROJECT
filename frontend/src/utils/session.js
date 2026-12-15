@@ -5,7 +5,7 @@
    the sidebar rendered the user cached in React state — so logging out and
    logging in as a second account in one tab silently replaced the token every
    OTHER tab was sending. The other tab kept showing "admin" but the API
-   answered 403 "Insufficient permissions" (and a reload flipped its identity
+   answered 403 permission denied (and a reload flipped its identity
    outright). Only one role per browser was possible.
 
    MODEL NOW:

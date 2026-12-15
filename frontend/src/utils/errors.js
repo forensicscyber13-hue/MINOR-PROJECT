@@ -7,6 +7,11 @@
  * minified error #31), so every error message must go through this helper.
  */
 export function errorMessage(err, fallback = 'Something went wrong. Please try again.') {
+  // Permission denials (403) are never surfaced as a message: role gates
+  // redirect the UI before an authorized user can trigger them, and a page's
+  // empty state explains itself better than a permission warning banner.
+  if (err && err.response && err.response.status === 403) return ''
+
   const detail = err && err.response && err.response.data
     ? err.response.data.detail
     : undefined

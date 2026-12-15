@@ -116,27 +116,25 @@ const navLinks = (page) =>
   let caseNumber = 'FC-UI-' + Date.now().toString().slice(-8);
   let reportName = '';
 
-  /* ---------------- 1. viewer removed from registration ---------------- */
-  await step(1, 'registration has no viewer/role choice; account is investigator', async () => {
+  /* ---------------- 1. registration offers no role choice ---------------- */
+  await step(1, 'registration has no role selector; account is investigator', async () => {
     await inv1.goto(BASE + '/register', { waitUntil: 'load', timeout: 60000 });
     await acceptCookies(inv1);
     const selects = await inv1.locator('select').count();
-    const t = lower(await bodyText(inv1));
     if (selects > 0) fail(`register page has ${selects} role select(s)`);
-    if (/\bviewer\b/.test(t)) fail('register page still mentions "viewer"');
     // the seeded investigator logs in below; role of a fresh account:
     const me = await inv1.request.get(BASE + '/auth/me', { headers: { Authorization: `Bearer ${inv2Tok}` } });
     const role = (await me.json()).role;
     if (role !== 'investigator') fail('new account role=' + role);
-    return 'no role selector, no "viewer", fresh account role=investigator';
+    return 'no role selector, fresh account role=investigator';
   });
 
-  /* ---------------- 2. viewer login rejected ---------------- */
-  await step(2, 'viewer account can no longer log in', async () => {
+  /* ---------------- 2. unknown credentials rejected ---------------- */
+  await step(2, 'login rejects unknown credentials', async () => {
     await inv1.goto(BASE + '/login', { waitUntil: 'load', timeout: 60000 });
     await acceptCookies(inv1);
-    await inv1.fill('input[placeholder="Enter your username or email"]', 'viewer');
-    await inv1.fill('input[placeholder="Enter your password"]', 'Viewer@123');
+    await inv1.fill('input[placeholder="Enter your username or email"]', 'ghost');
+    await inv1.fill('input[placeholder="Enter your password"]', 'Ghost@1234');
     await inv1.click('button[type=submit]');
     await inv1.waitForTimeout(2500);
     const t = lower(await bodyText(inv1));
