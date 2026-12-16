@@ -114,6 +114,7 @@ def fig3():
         ("App routes", 9, 9),
         ("Interaction flows", 22, 22),
         ("Mobile checks", 5, 5),
+        ("Dual-session", 5, 5),
         ("Case studies", 10, 10),
     ]
     W, H = 1400, 760
@@ -146,7 +147,7 @@ def fig3():
         else:
             d.text((x + bw / 2 - d.textlength(label, font=f(22)) / 2, ly), label, font=f(22), fill=(30, 30, 30))
         x += bw + gap
-    d.text((left, 30), "Automated verification results on the live deployment (12 December 2026)",
+    d.text((left, 30), "Automated verification results on the live deployment (16 December 2026)",
            font=f(28, True), fill=NAVY)
     im.save(os.path.join(OUT, "fig3_results.png"))
 

@@ -217,8 +217,11 @@ set_text(P[25],
          "from verified findings. The deployed system was tested "
          "automatically: 17 of 17 API endpoints responded correctly, all 9 "
          "application routes rendered without console errors, 22 of 22 "
-         "interaction flows passed and the 390 px mobile layout passed all "
-         "5 checks. The results show that a single auditable workspace can "
+         "interaction flows passed, the 390 px mobile layout passed all "
+         "5 checks, and the administrator-investigator case workflow "
+         "passed 56 API checks, 16 browser checks and 5 dual-session "
+         "checks that keep both roles working in one browser. The results "
+         "show that a single auditable workspace can "
          "cover verification, correlation and reconstruction without "
          "weakening the integrity guarantees of traditional forensic "
          "practice.")
@@ -249,14 +252,14 @@ set_text(P[34],
          "Figure 2: Evidence processing workflow\n"
          "Figure 3: Automated verification results on the live deployment\n"
          "Figure 4: Login screen of the deployed platform\n"
-         "Figure 5: Investigator dashboard\n"
+         "Figure 5: Administrator dashboard\n"
          "Figure 6: Evidence relationship graph\n"
          "Figure 7: ThreatReplay timeline module\n"
          "Figure 8: AntiTrace integrity verification module")
 set_text(P[37],
          "Table 1: Evidence inventory of the ten case-study documents\n"
          "Table 2: Technology stack used in the project\n"
-         "Table 3: Automated test results on the live deployment")
+         "Table 3: Automated test results")
 
 # abbreviations table (table 2: header + 8 empty rows)
 abbr = [
@@ -391,8 +394,10 @@ fill(P[77],
 fill(P[83],
      "The study covers desktop and document evidence only: DOCX, PDF, "
      "plain text, Markdown, CSV, JSON, XML and HTML files. It covers a "
-     "single-investigator workflow with two roles (administrator "
-     "and investigator), one deployment of the web application, and "
+     "two-role case workflow (administrator and investigator) in which "
+     "submissions are reviewed and allotted a unique case number by the "
+     "administrator and examined by the assigned investigator, one "
+     "deployment of the web application, and "
      "the ten case studies prepared for this project. Functionally it "
      "covers ingestion, hashing, metadata reading, text extraction, "
      "parsing, correlation, timeline reconstruction, MITRE mapping, "
@@ -683,7 +688,12 @@ fill(P[185],
      "Quality control is automated. Parser tests assert thirteen sections "
      "and the presence of findings for all ten documents. API tests "
      "round-trip authentication, case creation, ingestion and content "
-     "retrieval. Browser tests visit every route, click through every "
+     "retrieval. A dedicated case-workflow suite drives the whole "
+     "submission-to-assignment path through both roles, including the "
+     "server-side denial when an investigator reaches for another "
+     "investigator's case, and a dual-session suite signs an administrator "
+     "and an investigator into the same browser to prove their tokens stay "
+     "apart. Browser tests visit every route, click through every "
      "major flow and record console errors, of which the acceptable number "
      "is zero. The test suites are kept in the repository next to the code "
      "they cover, so the next person can run them before changing "
@@ -712,7 +722,8 @@ fill(P[194],
 fill(P[197],
      "Implementation proceeded in vertical slices rather than layer by "
      "layer. First came authentication and the case list, then ingestion "
-     "with hashing, then the document viewer, then verification, "
+     "with hashing, then the document viewer, then the administrator's "
+     "review-and-assignment workflow, then verification, "
      "correlation and timeline, and only then the AI summary and the "
      "polish work such as themes and the cookie banner. Every slice ended "
      "with a passing test run, which is why the final suite could be "
@@ -747,12 +758,12 @@ fill(P[206],
 last = fill(P[209],
             "Figures 4 to 8 are screenshots taken from the public "
             "deployment during the final verification run. They show the "
-            "login screen, the investigator dashboard, the relationship "
+            "login screen, the administrator dashboard, the relationship "
             "graph, the timeline module and the integrity verification "
             "page as a reviewer would see them.")
 for img, num, cap in [
     ("fig4_login.png", 4, "Login screen of the deployed platform"),
-    ("fig5_dashboard.png", 5, "Investigator dashboard with quick actions"),
+    ("fig5_dashboard.png", 5, "Administrator dashboard with quick actions"),
     ("fig6_graph.png", 6, "Evidence relationship graph (EvidenceFusion module)"),
     ("fig7_threatreplay.png", 7, "ThreatReplay timeline and MITRE mapping module"),
     ("fig8_antitrace.png", 8, "AntiTrace integrity verification module"),
@@ -860,14 +871,18 @@ fill(P[251],
      "in server configuration. The front-end build was scanned after "
      "compilation to confirm that no secret string reached the bundle.")
 fill(P[254],
-     "Two findings are worth recording. First, an earlier build exposed "
+     "Three findings are worth recording. First, an earlier build exposed "
      "API-key identifiers in a way that made deletion fail silently; the "
      "response schema was corrected so the full lifecycle works and is "
      "tested. Second, several user-facing error paths rendered raw server "
      "validation arrays, which both broke the page and risked leaking "
      "schema detail; a shared error formatter now presents a controlled "
-     "message. Both were found by the project's own test suite, not by an "
-     "outside party.")
+     "message. Third, the session token lived in browser storage shared by "
+     "every tab, so signing in as a second account in one tab could "
+     "silently replace the token the other tab was sending; sessions are "
+     "now pinned per tab, and a dual-session suite keeps an administrator "
+     "and an investigator working side by side in one browser. All three "
+     "were found by the project's own test suite, not by an outside party.")
 fill(P[257],
      "All security testing was performed by the developer against accounts "
      "and data belonging to this project on infrastructure the project "
@@ -880,7 +895,7 @@ fill(P[257],
 # ---- Chapter 12
 fill(P[263],
      "The final verification run was executed against the public "
-     "deployment on 12 December 2026, after the last code change had been "
+     "deployment on 16 December 2026, after the last code change had been "
      "built and published. It covered the API, every application route, "
      "every major user journey and the mobile layout, and it was run "
      "exactly as it had been during development, with no manual steps "
@@ -890,10 +905,13 @@ last = fill(P[266],
             "endpoints returned correct responses, all nine routes rendered "
             "with zero console errors and zero failed requests, twenty-two "
             "of twenty-two interaction flows passed, five of five checks "
-            "passed at the 390 pixel mobile viewport, and all ten case "
-            "studies were present with thirteen sections each. Figure 3 "
-            "plots the same results and Table 3 lists them with the tool "
-            "that produced each one.")
+            "passed at the 390 pixel mobile viewport, the fifty-six-check "
+            "case-workflow API suite and the sixteen-check browser suite "
+            "passed against a local server on a fresh database, five of "
+            "five dual-session checks passed on the public deployment, and "
+            "all ten case studies were present with thirteen sections "
+            "each. Figure 3 plots the same results and Table 3 lists them "
+            "with the tool that produced each one.")
 last = add_figure(last, "fig3_results.png", 3,
                   "Automated verification results on the live deployment")
 fig3_cap = last
@@ -903,11 +921,14 @@ tests = [
     ["Route audit", "route_audit.js", "9 routes, console and network monitoring", "9/9 clean"],
     ["Interaction audit", "interact_audit.js", "22 full user journeys", "22/22 passed"],
     ["Mobile audit", "mobile_audit.js", "390 x 844 viewport, overflow, menu, viewer", "5/5 passed"],
+    ["Case-workflow API", "workflow_api_test.py", "56 checks: submission, review, assignment, cross-role denials", "56/56 passed"],
+    ["Case-workflow UI", "workflow_ui_test.js", "16 browser checks (2 investigators + 1 admin)", "16/16 passed"],
+    ["Dual-session", "dual_session_test.js", "both roles signed in to one browser", "5/5 passed"],
     ["Data integrity", "check_live.py", "case-study documents on the live database", "10/10 present"],
     ["Offline parser tests", "test_documents.py", "13 sections, findings and graph per document", "10/10 parsed"],
 ]
 add_table_after(fig3_cap, tests,
-                caption="Table 3: Automated test results on the live deployment")
+                caption="Table 3: Automated test results")
 fill(P[269],
      "Beyond the counts, three observations stand out. The parser was "
      "strict enough that a malformed section heading breaks ingest loudly "
@@ -1051,8 +1072,10 @@ fill(P[323],
      "a graph, replayed as a timeline with MITRE ATT&CK mapping, and "
      "summarised by a labelled server-side model, with every action in a "
      "custody log. The deployed system passed its full automated test "
-     "suite - 17 API endpoints, 9 routes, 22 interaction flows and 5 "
-     "mobile checks - and restored its own data after each redeployment.")
+     "suite - 17 API endpoints, 9 routes, 22 interaction flows, 5 mobile "
+     "checks, 56 API and 16 browser case-workflow checks and 5 "
+     "dual-session checks - and restored its own data after each "
+     "redeployment.")
 fill(P[326],
      "Objective one is achieved: ingestion writes working copies and "
      "re-verification matched stored digests for all ten documents. "
@@ -1103,7 +1126,7 @@ for r in refs:
 # -------------------------------------------------------------- annexures
 fill(P[341],
      "The screenshots used in Section 9.6 were taken from the public "
-     "deployment on 12 December 2026. Additional captures - registration, "
+     "deployment on 16 December 2026. Additional captures - registration, "
      "password reset, settings tabs, theme switching and the custom 404 "
      "page - are stored with the project files and can be regenerated at "
      "any time by re-running the browser test suites documented in the "

@@ -247,13 +247,15 @@ CONTENT = {
         "Report \u2192 export findings with hashes and audit trail attached.",
     ],
     10: [  # 11. IMPLEMENTATION / FORENSIC ANALYSIS
-        "Case management with JWT authentication and role-based access "
-        "control.",
+        "Two roles: investigator submits, administrator reviews, allots a "
+        "unique case number and assigns \u2014 JWT auth with server-side "
+        "role checks.",
         "Evidence uploaded once and referenced everywhere; originals never "
         "rewritten.",
         "Audit log gives an end-to-end chain-of-custody view for each case.",
         "Live deployment validated automatically: 17 API, 9 route, 22 "
-        "interaction and 5 mobile checks \u2014 all passing.",
+        "interaction, 5 mobile and 5 dual-session checks \u2014 all "
+        "passing.",
     ],
     11: [  # 12. AI / MACHINE LEARNING COMPONENT
         "Role: draft summaries of case reports to speed reading \u2014 never "
@@ -270,20 +272,20 @@ CONTENT = {
     12: [  # 13. CYBER SECURITY COMPONENT
         "Threats: tampering with evidence, unauthorised case access, secrets "
         "leaking into the client bundle.",
-        "Controls: JWT sessions, role-based access, HTTPS, secrets confined "
-        "to the server.",
+        "Controls: JWT sessions pinned per browser tab, role-based "
+        "access, HTTPS, secrets confined to the server.",
         "Evidence at rest: read-only originals plus hash verification detect "
         "any alteration.",
         "Finding: OWASP Top Ten checks passed; no secrets in the frontend "
         "build; every action is attributable.",
     ],
     13: [  # 14. RESULTS & FINDINGS
-        "Automated suites on the live deployment: 17/17 API, 9/9 routes, "
-        "22/22 interactions, 5/5 mobile \u2014 all pass.",
-        "Hash verification: 10/10 case-study documents match their recorded "
-        "SHA-256 \u2014 zero modifications.",
-        "State survives every redeploy: the seed restores the dataset "
-        "automatically.",
+        "Live suites: 17/17 API, 9/9 routes, 22/22 interactions, 5/5 "
+        "mobile, 5/5 dual-session \u2014 all pass.",
+        "Workflow suites: 56 API + 16 browser checks of submit \u2192 "
+        "review \u2192 assign \u2014 all pass.",
+        "Hash verification: 10/10 case-study documents match their "
+        "recorded SHA-256; the seed restores data after each redeploy.",
         "Key findings: integrity is provable, the workflow is reproducible, "
         "and AI output stays separable.",
     ],
@@ -355,7 +357,7 @@ side_image(prs.slides[9], by_name(prs.slides[9], "TextBox 3"),
            "Figure 2. Evidence processing workflow")
 side_image(prs.slides[10], by_name(prs.slides[10], "TextBox 3"),
            "fig5_dashboard.png",
-           "Figure 5. Investigator dashboard")
+           "Figure 5. Administrator dashboard")
 side_image(prs.slides[13], by_name(prs.slides[13], "TextBox 3"),
            "fig3_results.png",
            "Figure 3. Automated verification results on the live deployment")
