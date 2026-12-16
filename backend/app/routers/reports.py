@@ -1,16 +1,19 @@
-"""Final analysed reports: Administrator uploads, case parties download.
+"""Final analysed reports: Administrator uploads, assigned parties download.
 
 Every request re-verifies the caller's relationship to the case — a report
-id is an identifier, never an authorization token. Files are stored in a
-private report store (never in the evidence store) and are immutable: a
-revised report is a new version, existing versions are never overwritten.
+id is an identifier, never an authorization token. An Investigator can only
+reach a report through an ACTIVE case assignment AND only once the
+Administrator has released it (only Administrators can upload, so every
+stored report is a released one; the check is enforced anyway). Files are
+stored in a private report store (never in the evidence store) and are
+immutable: a revised report is a new version, existing versions are never
+overwritten.
 """
 import os
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
-from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
@@ -145,22 +148,33 @@ async def upload_report(
 
 
 def _my_case_subquery(db: Session, user: models.User):
-    shared = (
+    """Cases the caller may see: Administrator (all) or ACTIVE assignment."""
+    assigned = (
         db.query(models.CaseAssignment.case_id)
-        .filter(models.CaseAssignment.user_id == user.id)
+        .filter(
+            models.CaseAssignment.user_id == user.id,
+            models.CaseAssignment.status == "active",
+        )
         .subquery()
     )
     return (
         db.query(models.Case.id)
-        .filter(
-            or_(
-                models.Case.owner_id == user.id,
-                models.Case.assigned_to == user.id,
-                models.Case.id.in_(shared),
-            )
-        )
+        .filter(models.Case.id.in_(assigned))
         .subquery()
     )
+
+
+def _released_by_admin(rep: models.InvestigationReport) -> bool:
+    """A report counts as released only when an Administrator uploaded it."""
+    return rep.uploader is not None and rep.uploader.role == "admin"
+
+
+def _investigator_may_see(db: Session, user: models.User,
+                          rep: models.InvestigationReport) -> bool:
+    """Investigator visibility: active case assignment + admin-released report."""
+    if not can_access_case(db, user, rep.case):
+        return False
+    return _released_by_admin(rep)
 
 
 _REPORT_OPTIONS = (
@@ -184,17 +198,18 @@ def list_all_reports(db: Session = Depends(get_db),
 @router.get("/reports/mine", response_model=List[schemas.ReportOut])
 def list_my_reports(db: Session = Depends(get_db),
                     current_user: models.User = Depends(get_current_user)):
-    """Investigator: reports belonging to cases they own, hold or were shared."""
+    """Investigator: released reports for cases they are ASSIGNED to."""
     if current_user.role == "admin":
         return list_all_reports(db=db, current_user=current_user)
     case_ids = _my_case_subquery(db, current_user)
-    return (
+    rows = (
         db.query(models.InvestigationReport)
         .options(*_REPORT_OPTIONS)
         .filter(models.InvestigationReport.case_id.in_(case_ids))
         .order_by(models.InvestigationReport.created_at.desc())
         .all()
     )
+    return [r for r in rows if _released_by_admin(r)]
 
 
 @router.get("/cases/{case_id}/reports", response_model=List[schemas.ReportOut])
@@ -204,20 +219,23 @@ def list_case_reports(case_id: int, db: Session = Depends(get_db),
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
     ensure_case_access(db, current_user, case)
-    return (
+    rows = (
         db.query(models.InvestigationReport)
         .options(*_REPORT_OPTIONS)
         .filter(models.InvestigationReport.case_id == case_id)
         .order_by(models.InvestigationReport.version.desc())
         .all()
     )
+    if current_user.role == "admin":
+        return rows
+    return [r for r in rows if _released_by_admin(r)]
 
 
 @router.get("/reports/{report_id}", response_model=schemas.ReportOut)
 def get_report(report_id: int, db: Session = Depends(get_db),
                current_user: models.User = Depends(get_current_user)):
     rep = _get_report(db, report_id)
-    if not can_access_case(db, current_user, rep.case):
+    if current_user.role != "admin" and not _investigator_may_see(db, current_user, rep):
         raise HTTPException(status_code=403, detail="Not authorized for this report")
     return rep
 
@@ -226,7 +244,7 @@ def get_report(report_id: int, db: Session = Depends(get_db),
 def download_report(report_id: int, db: Session = Depends(get_db),
                     current_user: models.User = Depends(get_current_user)):
     rep = _get_report(db, report_id)
-    if not can_access_case(db, current_user, rep.case):
+    if current_user.role != "admin" and not _investigator_may_see(db, current_user, rep):
         raise HTTPException(status_code=403, detail="Not authorized for this report")
 
     path = rep.storage_path or ""

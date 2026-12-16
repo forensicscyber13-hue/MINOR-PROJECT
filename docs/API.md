@@ -6,8 +6,11 @@ Interactive docs: `http://127.0.0.1:8000/docs`
 All mutating endpoints require a Bearer JWT (`Authorization: Bearer <token>`).
 Obtain a token via `POST /auth/login`.
 
-**Two roles only:** `admin` (full workspace) and `investigator` (own /
-assigned / shared cases). Per-case
+**Two roles only:** `admin` (full workspace) and `investigator`. An
+investigator gets access to a case **only through an explicit
+Administrator-created assignment** (`CaseAssignment`: case, investigator,
+assigned-by admin, timestamp, active status, permissions) — submitting a
+case grants zero access, and IDs are never authorization tokens. Per-case
 authorization (`ensure_case_access`) is re-checked server-side on every
 case/evidence/report request — never trusted from the UI.
 
@@ -54,15 +57,26 @@ evidence_ingested: n, evidence_failed: [...] }` — status starts as
 extension-validated before ingest.
 
 ### GET /cases/
-List cases. Admin sees all; investigator sees owned + assigned + shared only.
+List cases. Admin sees all; an investigator sees **only cases with an
+active assignment to them** (not their own submissions, not other
+investigators' cases).
 Response: `CaseOut[]`
 
 ### GET /cases/{id}
-Get a case — admin, owner, assigned investigator or explicitly shared user.
-Anyone else → `403`. Response: `CaseOut`
+Get a case — admin or an investigator with an **active assignment** for
+this exact case. Anyone else (including the submitter before assignment)
+→ `403` with a generic detail that leaks no case data. Response: `CaseOut`
+
+### GET /cases/submissions/mine
+The caller's OWN submissions — a tracking view for the submission
+workflow, not case access: ref, status, review/response dialogue and
+timestamps plus `assigned` / `assigned_to_me` booleans. Never contains
+case content, evidence, reports, feedback, identities or admin notes;
+filtered by `owner_id` (other users' submissions are never listed).
+Response: `SubmissionTrackingOut[]`
 
 ### PATCH /cases/{id}
-Update own case fields (title/description…). Owner or admin.
+**Admin only.** Update case fields (title/description/status…).
 Response: `CaseOut`
 
 ### POST /cases/{id}/review
@@ -74,32 +88,44 @@ and moves the case to `accepted`; `reject` → `rejected`;
 `/respond`). Response: `CaseOut`
 
 ### POST /cases/{id}/respond
-**Owner only.** Answer an `additional_info_required` request.
+**Owner only** (submission dialogue — no case access is granted). Answer
+an `additional_info_required` request.
 Body: `{ response_note }` — returns the case to `pending_review`.
-Response: `CaseOut`
+Response: `SubmissionTrackingOut` (tracking view, not `CaseOut`)
 
 ### POST /cases/{id}/status
 **Admin only.** Set any of the 10 lifecycle statuses.
 Body: `{ status }` (invalid value → `400`). Response: `CaseOut`
 
 ### POST /cases/{id}/assign
-**Admin only.** Assign / unassign an investigator.
-Body: `{ user_id }` (or `null` to clear) → creates a `CaseAssignment` row,
-notifies the investigator, grants them access. Response: `CaseOut`
+**Admin only.** Assign / reassign / unassign an investigator.
+Body: `{ user_id }` (or `null` to clear) → creates or renews an active
+`CaseAssignment` record (case, investigator, assigned-by admin, timestamp,
+`status='active'`, `permissions='full'`); a previous primary assignment is
+revoked first (revoke-not-delete). Notifies the investigator and grants
+them access. Only an authenticated admin can call this. Response: `CaseOut`
 
 ### POST /cases/{id}/share
-**Admin only.** Explicitly share the case with another investigator
-(recorded in DB + audit log). Body: `{ user_id }`. Response: `CaseOut`
+**Admin only.** Add another investigator as an additional active assignee
+(recorded as a `CaseAssignment` row + audit entry; the submitting owner
+cannot be a share target — they gain access only via `/assign`).
+Body: `{ user_id }`. Response: `CaseOut`
 
 ### DELETE /cases/{id}/share/{user_id}
-**Admin only.** Revoke a shared grant. Response: `CaseOut`
+**Admin only.** Revoke an assignment immediately (the row is kept with
+`status='revoked'`, `revoked_at`, `revoked_by` — never deleted): all access
+paths (list, case, evidence, downloads, reports/feedback listings) close at
+once while audit logs, feedback and notifications are preserved. Writes a
+revocation audit entry and notifies the investigator. Response: `CaseOut`
 
 ---
 
 ## Evidence
 
-All evidence endpoints run through `ensure_case_access` — admin, owner,
-assigned or shared, otherwise `403` (also for downloads and content reads).
+All evidence endpoints run through `ensure_case_access` — admin or an
+active assignment for that exact case/user, otherwise `403` (also for
+uploads, downloads and content reads; access is checked before any file is
+staged or served).
 
 ### POST /evidence/{case_id}/upload
 Upload evidence as a forensic working copy. Original file is not modified.
@@ -169,30 +195,37 @@ Response: `AuditLogOut[]`
 
 ## Reports (final investigation reports)
 
-Uploaded by the admin per case; immutable versions (each upload = new version).
+Uploaded by the admin per case; immutable versions (each upload = new
+version). For investigators a report is visible **only** when the caller
+holds an active assignment for its case **and** the report was uploaded
+(released) by an Administrator — an unassigned case's report is
+unreachable even if its id is known.
 
 ### POST /cases/{case_id}/reports
-**Admin only.** Upload/replace the final report for a case.
+**Admin only.** Upload/replace (release) the final report for a case —
+investigators can never upload or release one (`403`).
 Form-data: `file` (pdf/doc/docx/txt/rtf/md/xlsx/csv/zip, max 500 MB),
 `title`, `notes?`
-Sets the case status to `report_ready` (unless `closed`) and notifies case
-participants. Response: `ReportOut`
+Sets the case status to `report_ready` (unless `closed`) and notifies
+case participants (admins + actively assigned investigators).
+Response: `ReportOut`
 
 ### GET /cases/{case_id}/reports
-List reports for a case (case access required). Response: `ReportOut[]`
+List reports for a case (active assignment or admin required). Response: `ReportOut[]`
 
 ### GET /reports/
 **Admin only.** List every report across all cases. Response: `ReportOut[]`
 
 ### GET /reports/mine
-List reports on cases the caller can access (investigator view).
-Response: `ReportOut[]`
+Reports released by the admin on cases the caller is **actively assigned
+to** (investigator view). Response: `ReportOut[]`
 
 ### GET /reports/{report_id}
-Report metadata — case access required. Response: `ReportOut`
+Report metadata — active assignment or admin required. Response: `ReportOut`
 
 ### GET /reports/{report_id}/download
-Download the report file — case access required (strangers → `403`).
+Download the report file — active assignment or admin required (unassigned
+owner, strangers → `403`).
 Response: file stream (`Content-Disposition: attachment`)
 
 ---
@@ -204,19 +237,22 @@ Allowed only when the case status is `report_ready` or `feedback_submitted`,
 and never from an admin account.
 
 ### POST /cases/{case_id}/feedback
-**Investigator (case participant).** File feedback on the report.
+**Investigator with an active assignment** (unassigned owner → `403`).
+File feedback on the report.
 Body: `{ category, description, remarks? }`
 Response: `FeedbackOut`
 
 ### GET /cases/{case_id}/feedback
-List the feedback thread for a case (case access required).
+List the feedback thread for a case (active assignment or admin required).
 Response: `FeedbackOut[]`
 
 ### GET /feedback/
-**Admin only.** All feedback across all cases. Response: `FeedbackOut[]`
+**Admin only.** All feedback across all cases (preserved even after an
+assignment is revoked). Response: `FeedbackOut[]`
 
 ### GET /feedback/mine
-Feedback the caller filed. Response: `FeedbackOut[]`
+Feedback the caller filed on cases they are **actively assigned to**.
+Response: `FeedbackOut[]`
 
 ### POST /feedback/{feedback_id}/respond
 **Admin only.** Respond to feedback (or attach a revised report separately).
@@ -255,7 +291,8 @@ Body: `{ role?, is_active? }`. Response: `AdminUserOut`
 ## Schemas (summary)
 
 **UserOut**: id, email, username, role, is_active
-**CaseOut**: id, case_number, submission_ref, title, description, status, owner_id, owner_username, assigned_to, assigned_username, shared_with_ids[], nature_of_investigation, investigation_request, case_details, remarks, submitted_at, reviewed_by, review_note, reviewed_at, response_note, responded_at, created_at
+**CaseOut**: id, case_number, submission_ref, title, description, status, owner_id, owner_username, assigned_to, assigned_username, shared_with_ids[] (additional active assignees), nature_of_investigation, investigation_request, case_details, remarks, submitted_at, reviewed_by, review_note, reviewed_at, response_note, responded_at, created_at
+**SubmissionTrackingOut**: id, submission_ref, case_number, title, status, submitted_at, created_at, review_note, reviewed_at, response_note, responded_at, assigned, assigned_to_me
 **SubmissionOut**: case (CaseOut), submission_ref, evidence_ingested, evidence_failed[]
 **ReportOut**: id, case_id, title, version, original_filename, stored_filename, file_size, mime_type, sha256, notes, uploaded_by, created_at
 **FeedbackOut**: id, case_id, investigator_id, investigator_username, category, description, remarks, response, responded_at, created_at

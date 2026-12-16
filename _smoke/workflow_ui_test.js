@@ -214,23 +214,32 @@ const navLinks = (page) =>
     return 'status -> additional_info_required';
   });
 
-  /* ---------------- 7. investigator responds ---------------- */
+  /* ---------------- 7. investigator responds (submission tracking view) ----
+     The submitter has NO case access before assignment: they follow the
+     review status and answer information requests from the tracking table
+     on /submit-case (status + review dialogue only, never case data). */
   await step(7, 'investigator sees review note and responds', async () => {
-    await inv1.goto(BASE + '/cases', { waitUntil: 'load', timeout: 60000 });
-    await inv1.waitForTimeout(1000);
-    await inv1.locator(`tr:has-text("${submissionRef}") button:has-text("Open")`).first().click();
-    await inv1.waitForSelector('div[role=dialog]', { timeout: 10000 });
-    await inv1.click('div[role=dialog] button:has-text("Status Tracking")');
-    await inv1.waitForTimeout(600);
+    await inv1.goto(BASE + '/submit-case', { waitUntil: 'load', timeout: 60000 });
+    let opened = false;
+    for (let i = 0; i < 15 && !opened; i++) {
+      await inv1.waitForTimeout(1000);
+      const btn = inv1.locator(`tr:has-text("${submissionRef}") button:has-text("Details")`).first();
+      if (await btn.count()) { await btn.click(); opened = true; }
+    }
+    if (!opened) fail('submission row not found in the tracking view: ' + (await bodyText(inv1)).slice(0, 300));
+    await inv1.waitForTimeout(500);
     const t = await bodyText(inv1);
     if (!t.includes('Provide the image source and acquisition hash')) fail('admin review note not visible to investigator');
     await inv1.fill('#respond-note', 'Image from workstation WS-12, sha256 3f2a… (fixture).');
     await inv1.click('button:has-text("Send Response")');
-    await inv1.waitForTimeout(2000);
+    await inv1.waitForTimeout(2500);
     const t2 = await bodyText(inv1);
     if (!/Pending Admin Review/i.test(t2)) fail('case did not return to pending review: ' + t2.slice(0, 200));
-    await inv1.keyboard.press('Escape');
-    return 'note visible, response sent, back in queue';
+    // Pre-assignment the case itself must stay closed to the submitter.
+    const list = await inv1.request.get(BASE + '/cases/', { headers: { Authorization: `Bearer ${inv1Tok}` } });
+    const arr = await list.json();
+    if (arr.some((c) => c.submission_ref === submissionRef)) fail('submitter still sees the unassigned case in /cases');
+    return 'note visible, response sent, back in queue (tracking view only)';
   });
 
   /* ---------------- 8. admin accepts with unique case number ---------------- */
@@ -396,36 +405,42 @@ const navLinks = (page) =>
     return 'report v1 uploaded, status=report_ready';
   });
 
-  /* ---------------- 14. investigator downloads report ---------------- */
-  await step(14, 'investigator sees and downloads the final report', async () => {
+  /* ---------------- 14. assigned investigator downloads report ------------
+     The submitting investigator was never assigned, so the released report
+     must NOT reach them — only the assigned investigator can. */
+  await step(14, 'assigned investigator sees and downloads the final report', async () => {
     await inv1.goto(BASE + '/reports', { waitUntil: 'load', timeout: 60000 });
-    await inv1.waitForTimeout(1200);
-    const t = await bodyText(inv1);
-    if (!t.includes(caseNumber)) fail('report for the case not in investigator list');
+    await inv1.waitForTimeout(1500);
+    const denied = await bodyText(inv1);
+    if (denied.includes(caseNumber)) fail('unassigned owner still sees the report for ' + caseNumber);
+    await inv2.goto(BASE + '/reports', { waitUntil: 'load', timeout: 60000 });
+    await inv2.waitForTimeout(1500);
+    const t = await bodyText(inv2);
+    if (!t.includes(caseNumber)) fail('report for the case not in assigned investigator list');
     if (!t.includes('Final Examination Report')) fail('report title missing');
     const [download] = await Promise.all([
-      inv1.waitForEvent('download', { timeout: 20000 }),
-      inv1.locator('tr:has-text("Final Examination Report") button:has-text("Download")').first().click(),
+      inv2.waitForEvent('download', { timeout: 20000 }),
+      inv2.locator('tr:has-text("Final Examination Report") button:has-text("Download")').first().click(),
     ]);
     const fname = download.suggestedFilename();
     if (fname !== reportName) fail('downloaded file=' + fname);
-    return 'downloaded ' + fname;
+    return 'owner denied; inv2 downloaded ' + fname;
   });
 
-  /* ---------------- 15. feedback round-trip ---------------- */
+  /* ---------------- 15. feedback round-trip (assigned investigator) ------- */
   await step(15, 'feedback: investigator files -> admin responds -> visible', async () => {
-    await inv1.goto(BASE + '/feedback', { waitUntil: 'load', timeout: 60000 });
-    await inv1.waitForTimeout(1200);
-    const fbOpts = await inv1.locator('#fb-case option').allInnerTexts();
+    await inv2.goto(BASE + '/feedback', { waitUntil: 'load', timeout: 60000 });
+    await inv2.waitForTimeout(1200);
+    const fbOpts = await inv2.locator('#fb-case option').allInnerTexts();
     const fbIdx = fbOpts.findIndex((o) => o.includes(caseNumber));
     if (fbIdx < 0) fail('case not offered for feedback: ' + JSON.stringify(fbOpts.slice(0, 5)));
-    await inv1.selectOption('#fb-case', { index: fbIdx });
-    await inv1.selectOption('#fb-category', 'Missing Information');
-    await inv1.fill('#fb-desc', 'Network connection logs are missing from the report.');
-    await inv1.fill('#fb-remarks', 'Priority: high');
-    await inv1.click('button:has-text("Submit Feedback")');
-    await inv1.waitForTimeout(2500);
-    const t1 = await bodyText(inv1);
+    await inv2.selectOption('#fb-case', { index: fbIdx });
+    await inv2.selectOption('#fb-category', 'Missing Information');
+    await inv2.fill('#fb-desc', 'Network connection logs are missing from the report.');
+    await inv2.fill('#fb-remarks', 'Priority: high');
+    await inv2.click('button:has-text("Submit Feedback")');
+    await inv2.waitForTimeout(2500);
+    const t1 = await bodyText(inv2);
     if (!t1.includes('Network connection logs are missing')) fail('feedback not listed for investigator');
 
     await admin.goto(BASE + '/feedback', { waitUntil: 'load', timeout: 60000 });
@@ -438,16 +453,20 @@ const navLinks = (page) =>
     await admin.click('div[role=dialog] button:has-text("Send Response")');
     await admin.waitForTimeout(2500);
 
-    await inv1.goto(BASE + '/feedback', { waitUntil: 'load', timeout: 60000 });
-    await inv1.waitForTimeout(1200);
-    const t3 = await bodyText(inv1);
+    await inv2.goto(BASE + '/feedback', { waitUntil: 'load', timeout: 60000 });
+    await inv2.waitForTimeout(1200);
+    const t3 = await bodyText(inv2);
     if (!t3.includes('Logs attached; revised report v2 uploaded')) fail('admin response not visible to investigator');
     // report itself untouched
-    const reps = await inv1.request.get(BASE + '/reports/mine', { headers: { Authorization: `Bearer ${inv1Tok}` } });
+    const reps = await inv2.request.get(BASE + '/reports/mine', { headers: { Authorization: `Bearer ${inv2Tok}` } });
     const rlist = await reps.json();
     const rep = rlist.find((r) => r.case_id === caseId);
     if (!rep || rep.version !== 1) fail('feedback mutated the report (version changed)');
-    return 'filed -> responded -> visible; report still v1';
+    // the unassigned owner sees no feedback for this case
+    const ownerFb = await inv1.request.get(BASE + '/feedback/mine', { headers: { Authorization: `Bearer ${inv1Tok}` } });
+    const ownerList = await ownerFb.json();
+    if (Array.isArray(ownerList) && ownerList.some((f) => f.case_id === caseId)) fail('unassigned owner sees case feedback');
+    return 'filed -> responded -> visible; report still v1; owner sees nothing';
   });
 
   /* ---------------- 16. notifications + lifecycle strips ---------------- */

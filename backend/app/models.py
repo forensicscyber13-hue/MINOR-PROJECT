@@ -178,26 +178,45 @@ class Case(Base):
 
     @property
     def shared_with_ids(self) -> list[int]:
-        return [a.user_id for a in (self.assignments or [])]
+        """Extra investigators with an ACTIVE grant (the primary assignee is
+        reported through assigned_to, not as a share)."""
+        return [
+            a.user_id
+            for a in (self.assignments or [])
+            if a.status == "active" and a.user_id != self.assigned_to
+        ]
 
 
 class CaseAssignment(Base):
-    """Explicit, admin-granted access for a second investigator on a case.
+    """The one and only way an Investigator gains access to a case.
 
-    By default a case is visible only to its submitting investigator and the
-    admin; every extra grant is recorded here (and in the audit log)."""
+    Assignment-only access model: submitting a case grants NO access — the
+    case stays visible to the Administrator alone until the Administrator
+    explicitly assigns it. Every row records the case, the investigator, the
+    Administrator who granted it, the grant timestamp, the status
+    (active | revoked) and the granted permissions. Rows are never deleted:
+    revocation flips the status and stamps who/when, so the record and the
+    audit trail survive while access stops immediately."""
 
     __tablename__ = "case_assignments"
 
     id = Column(Integer, primary_key=True, index=True)
     case_id = Column(Integer, ForeignKey("cases.id"), nullable=False, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-    granted_by = Column(Integer, ForeignKey("users.id"), nullable=False)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    # Administrator who granted (or renewed) this assignment
+    assigned_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    assigned_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    # Only "active" rows grant any access at all
+    status = Column(String(20), nullable=False, default="active", index=True)
+    # Recorded scope of the grant (enforcement is all-or-nothing per case)
+    permissions = Column(String(100), nullable=False, default="full")
+    revoked_at = Column(DateTime, nullable=True)
+    revoked_by = Column(Integer, ForeignKey("users.id"), nullable=True)
 
     case = relationship("Case", back_populates="assignments")
     user = relationship("User", foreign_keys=[user_id])
-    granter = relationship("User", foreign_keys=[granted_by])
+    assigner = relationship("User", foreign_keys=[assigned_by])
+    revoker = relationship("User", foreign_keys=[revoked_by])
 
 
 class InvestigationReport(Base):

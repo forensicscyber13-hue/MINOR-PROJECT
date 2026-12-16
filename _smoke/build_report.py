@@ -219,7 +219,8 @@ set_text(P[25],
          "application routes rendered without console errors, 22 of 22 "
          "interaction flows passed, the 390 px mobile layout passed all "
          "5 checks, and the administrator-investigator case workflow "
-         "passed 56 API checks, 16 browser checks and 5 dual-session "
+         "passed 55 API checks, 16 browser checks, a three-account "
+         "ten-scenario assignment-access security suite and 5 dual-session "
          "checks that keep both roles working in one browser. The results "
          "show that a single auditable workspace can "
          "cover verification, correlation and reconstruction without "
@@ -921,7 +922,8 @@ tests = [
     ["Route audit", "route_audit.js", "9 routes, console and network monitoring", "9/9 clean"],
     ["Interaction audit", "interact_audit.js", "22 full user journeys", "22/22 passed"],
     ["Mobile audit", "mobile_audit.js", "390 x 844 viewport, overflow, menu, viewer", "5/5 passed"],
-    ["Case-workflow API", "workflow_api_test.py", "56 checks: submission, review, assignment, cross-role denials", "56/56 passed"],
+    ["Case-workflow API", "workflow_api_test.py", "55 checks: submission, review, assignment, cross-role and unassigned-owner denials", "55/55 passed"],
+    ["Assignment-only access control", "assignment_access_test.py", "3 accounts (admin + investigators A/B) x 10 scenarios: no access until assigned, non-discovery, immediate revocation, tamper-proof, admin-only lifecycle", "all passed"],
     ["Case-workflow UI", "workflow_ui_test.js", "16 browser checks (2 investigators + 1 admin)", "16/16 passed"],
     ["Dual-session", "dual_session_test.js", "both roles signed in to one browser", "5/5 passed"],
     ["Data integrity", "check_live.py", "case-study documents on the live database", "10/10 present"],
@@ -1073,7 +1075,8 @@ fill(P[323],
      "summarised by a labelled server-side model, with every action in a "
      "custody log. The deployed system passed its full automated test "
      "suite - 17 API endpoints, 9 routes, 22 interaction flows, 5 mobile "
-     "checks, 56 API and 16 browser case-workflow checks and 5 "
+     "checks, 55 API and 16 browser case-workflow checks, a "
+     "three-account ten-scenario assignment-access security suite and 5 "
      "dual-session checks - and restored its own data after each "
      "redeployment.")
 fill(P[326],

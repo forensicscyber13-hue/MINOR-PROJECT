@@ -128,15 +128,19 @@ The platform follows an ingest-once, verify-always architecture with three integ
 - **Ten lifecycle statuses** on both dashboards: `submitted`, `pending_review`,
   `accepted`, `rejected`, `additional_info_required`, `under_examination`,
   `report_in_progress`, `report_ready`, `feedback_submitted`, `closed`.
-- **Authorization is server-side**: `ensure_case_access()` in
-  `backend/app/deps.py` gates every case/evidence/report read and download
-  (owner, assigned, explicitly shared, or admin) — changing a Case ID, Report
-  ID, URL or API request yields `403`, not data.
+- **Authorization is server-side and assignment-only**: `ensure_case_access()` in
+  `backend/app/deps.py` gates every case/evidence/report/feedback/notification
+  read and download — an investigator passes only with an **active
+  `CaseAssignment` created by the Administrator** (admin always passes);
+  submitting a case grants no access, and changing a Case ID, Report
+  ID, URL or API request yields a generic `403`, not data.
 - **Admin-only surface**: all cases, review queue, engines (EvidenceFusion,
-  AntiTrace, ThreatReplay), AI summaries, audit log, report upload, investigator
-  management, assignment/sharing, feedback responses.
-- **Investigator surface**: submit case, my cases, status tracking, evidence on
-  accessible cases, download final reports, feedback + history, notifications.
+  AntiTrace, ThreatReplay), AI summaries, audit log, report upload/release,
+  investigator
+  management, assignment/revocation, feedback responses.
+- **Investigator surface**: submit case + track my submissions (status and
+  review dialogue only), assigned cases, evidence on
+  assigned cases, download admin-released reports, feedback + history, notifications.
 - **Startup migration** (`migrate_legacy_roles_and_statuses` in
   `backend/app/main.py`, idempotent): any account role outside admin/investigator
   is normalized to `investigator`; legacy `open`/`archived` case rows become `closed` (unknown
@@ -311,7 +315,8 @@ Every check below runs against the **live production deployment**.
 | Offline case-study parsing | `test_documents.py` | 10/10 documents · 13 sections · findings + graph |
 | Local API round-trip | `test_api.py` | auth, cases, evidence, content — pass |
 | Live API endpoint sweep | `sweep_api.py` | **17/17 endpoints OK** (local + live) |
-| Admin↔Investigator API workflow | `_smoke/workflow_api_test.py` | **56/56 checks PASS** (fresh DB, local) |
+| Admin↔Investigator API workflow | `_smoke/workflow_api_test.py` | **55/55 checks PASS** (fresh DB, local) |
+| **Assignment-only access control (3 accounts × 10 scenarios)** | `_smoke/assignment_access_test.py` | **ALL CHECKS PASSED** (fresh DB, local) |
 | Admin↔Investigator UI workflow (16 checks) | `_smoke/workflow_ui_test.js` | **16/16 PASS · 0 unexpected HTTP errors** |
 | Dual-role session, same browser (2 tabs) | `_smoke/dual_session_test.js` | **5/5 PASS · both roles usable simultaneously** |
 | Route audit (console/network) | `_smoke/route_audit.js` | **9/9 routes clean · 0 console errors** |
@@ -324,12 +329,25 @@ The 16-check UI workflow runs headless Chromium against the production bundle
 (`frontend/dist-test`) served same-origin by `local_serve.py` and proxied to a
 **local uvicorn with a fresh SQLite DB** — it covers: role-split navigation,
 submission with evidence → `SUB-…`
-reference, admin review (request-info → investigator response → accept with
+reference, admin review (request-info → investigator response from the
+**My Submissions tracking view** → accept with
 duplicate-number 409), cross-investigator 403 on case/evidence/report APIs,
 assignment + notification, evidence upload when assigned, engine/audit gating,
-report upload → `report_ready`, report download, feedback round-trip
-(investigator files → admin responds → report version untouched), notifications
+report upload → `report_ready`, report download by the **assigned**
+investigator (unassigned submitter denied), feedback round-trip
+(assigned investigator files → admin responds → report version untouched),
+notifications
 mark-all-read, and all 10 lifecycle statuses on both dashboards.
+
+The mandatory `assignment_access_test.py` proves the core security
+requirement with **three accounts (admin, investigator A, investigator B)
+and ten scenarios**: submission grants no access until the admin assigns;
+the assignee accesses; a second investigator can neither reach nor discover
+the case via list/search/direct API; cross-access and unassigned
+report/evidence access always 403; revocation blocks every path
+immediately (while audit + feedback survive); tampered ids/URLs,
+self-grants and privilege endpoints never bypass; and the admin retains
+full access.
 
 The 5-check dual-session test proves the two roles work **at the same time in
 one browser**: Administrator in tab A, logout + Investigator login in tab B of
@@ -355,6 +373,7 @@ node _smoke/mobile_audit.js
 
 # Two-role workflow tests (local only — they mutate data)
 python _smoke/workflow_api_test.py        # needs uvicorn on :8005, fresh DB
+python _smoke/assignment_access_test.py   # 3 accounts × 10 security scenarios (same stack)
 node _smoke/workflow_ui_test.js           # needs local_serve.py on :9001 + backend
 node _smoke/dual_session_test.js          # admin + investigator tabs in ONE browser
 ```
@@ -399,8 +418,8 @@ Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - [X] Two-role Admin ↔ Investigator workflow (submit → review → examine → report → feedback → close)
 - [X] Submission review queue with unique case numbers + 10-status lifecycle
 - [X] Final report upload (immutable versions) + investigator feedback + notifications
-- [X] Server-side per-case authorization (owner / assigned / shared) on every API
-- [X] Automated QA: 17 API + 56 workflow API + 16 workflow UI + 9 routes + 22 interactions + 5 mobile checks
+- [X] Server-side, assignment-only per-case authorization (admin-granted `CaseAssignment` only) on every API — IDOR-proof, revocation immediate
+- [X] Automated QA: 17 API + 55 workflow API + 16 workflow UI + 3-account/10-scenario assignment security suite + 9 routes + 22 interactions + 5 mobile checks
 - [X] Auto-seeding backend (demo data restores itself after every deploy)
 - [X] Netlify + Render deployment, GitHub-published source
 - [X] Final submission report (HTML + A4 PDF)

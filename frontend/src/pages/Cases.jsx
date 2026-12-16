@@ -1017,7 +1017,7 @@ export default function Cases() {
           <p className="text-[var(--text-muted)] mt-1">
             {isAdmin
               ? 'All investigations across your workspace — open one to review, examine and report.'
-              : 'Cases you submitted, were assigned, or that were shared with you.'}
+              : 'Cases the Administrator has explicitly assigned to you — open one to examine evidence and reports.'}
           </p>
         </div>
         {isAdmin ? (
@@ -1091,14 +1091,14 @@ export default function Cases() {
                     <div className="py-14 text-center">
                       <Inbox className="w-9 h-9 mx-auto text-[var(--text-muted)] opacity-50" />
                       <p className="mt-3 text-sm font-medium text-[var(--text-secondary)]">
-                        {query ? 'No cases match your search' : 'No cases yet'}
+                        {query ? 'No cases match your search' : 'No cases assigned yet'}
                       </p>
                       <p className="mt-1 text-xs text-[var(--text-muted)] max-w-sm mx-auto">
                         {query
                           ? `Nothing matches “${query}”. Try a different case number, title or status.`
                           : isAdmin
                             ? 'Create a case directly, or wait for an investigator submission.'
-                            : 'Submit your first case to start the review workflow.'}
+                            : 'Cases appear here once the Administrator assigns them to you. Submitted cases can be tracked on the Submit Case page.'}
                       </p>
                       {query ? (
                         <button onClick={() => setQuery('')} className="mt-4 btn-outline text-sm">
@@ -1113,7 +1113,7 @@ export default function Cases() {
                           onClick={() => navigate('/submit-case')}
                           className="mt-4 btn-primary text-sm"
                         >
-                          <Plus className="w-4 h-4 inline mr-1.5 -mt-0.5" /> Submit New Case
+                          <Plus className="w-4 h-4 inline mr-1.5 -mt-0.5" /> Submit or Track Submissions
                         </button>
                       )}
                     </div>

@@ -262,7 +262,7 @@ export default function Dashboard() {
         {
           label: 'My Cases',
           value: stats.cases,
-          hint: 'Owned, assigned or shared',
+          hint: 'Assigned to me by the Administrator',
           icon: FolderOpen,
           tone: '#3b82f6',
           to: '/cases',
@@ -302,9 +302,9 @@ export default function Dashboard() {
       ]
     : [
         { label: 'Submit New Case', desc: 'Send a case for admin review', icon: FilePlus2, to: '/submit-case' },
-        { label: 'My Cases', desc: 'Track submission status', icon: FolderOpen, to: '/cases' },
+        { label: 'Track Submissions', desc: 'Follow your submission status', icon: Clock, to: '/submit-case' },
+        { label: 'My Cases', desc: 'Cases assigned to me', icon: FolderOpen, to: '/cases' },
         { label: 'My Reports', desc: 'Download assigned final reports', icon: FileCheck2, to: '/reports' },
-        { label: 'Notifications', desc: 'Review and report updates', icon: Bell, to: '/notifications' },
       ]
 
   const activityTitle = isAdmin ? 'Recent Activity' : 'Recent Notifications'
@@ -333,7 +333,7 @@ export default function Dashboard() {
             <p className="mt-1.5 text-sm text-[var(--text-muted)] max-w-xl">
               {isAdmin
                 ? 'Review submissions, examine evidence with the forensic engines and issue final reports.'
-                : 'Submit cases for review, track their status and download the final reports assigned to you.'}
+                : 'Submit cases for review, track your submissions and work the cases the Administrator assigns to you.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5 shrink-0">

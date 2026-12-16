@@ -1,7 +1,6 @@
 import json
 from pathlib import Path
 from datetime import datetime
-from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 from app import models, schemas
 from app.utils import file_handler, metadata_extractor, hash_utils
@@ -42,7 +41,10 @@ def get_case(db: Session, case_id: int) -> models.Case | None:
 
 
 def list_cases(db: Session, user) -> list[models.Case]:
-    """All cases for an Administrator; owner/assigned/shared cases otherwise."""
+    """All cases for an Administrator; ONLY actively assigned cases otherwise.
+
+    Ownership grants nothing: a submitted case stays invisible to everyone
+    but the Administrator until an assignment is created."""
     q = db.query(models.Case).options(
         joinedload(models.Case.owner),
         joinedload(models.Case.assigned_investigator),
@@ -51,21 +53,15 @@ def list_cases(db: Session, user) -> list[models.Case]:
     )
     if user.role == "admin":
         return q.all()
-    shared_case_ids = (
+    assigned_case_ids = (
         db.query(models.CaseAssignment.case_id)
-        .filter(models.CaseAssignment.user_id == user.id)
+        .filter(
+            models.CaseAssignment.user_id == user.id,
+            models.CaseAssignment.status == "active",
+        )
         .subquery()
     )
-    return (
-        q.filter(
-            or_(
-                models.Case.owner_id == user.id,
-                models.Case.assigned_to == user.id,
-                models.Case.id.in_(shared_case_ids),
-            )
-        )
-        .all()
-    )
+    return q.filter(models.Case.id.in_(assigned_case_ids)).all()
 
 
 def ingest_evidence(

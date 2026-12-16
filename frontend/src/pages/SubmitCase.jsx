@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect, Fragment } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   FilePlus2,
@@ -9,9 +9,14 @@ import {
   RefreshCw,
   File as FileIcon,
   Clock,
+  Send,
+  Inbox,
+  Lock,
+  ChevronDown,
 } from 'lucide-react'
 import { submissionsAPI } from '../services/api'
 import { errorMessage } from '../utils/errors'
+import { statusMeta } from '../utils/caseStatus'
 
 const EMPTY = {
   title: '',
@@ -40,6 +45,8 @@ const formatSize = (bytes) => {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`
 }
 
+const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString() : '—')
+
 export default function SubmitCase() {
   const navigate = useNavigate()
   const [form, setForm] = useState(EMPTY)
@@ -49,6 +56,56 @@ export default function SubmitCase() {
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState(null) // { ref, title, evidence, fileErrors }
   const fileInputRef = useRef(null)
+
+  /* ---- My Submissions: the submitter's OWN tracking view (status + review
+     dialogue only; the case itself stays hidden until the Administrator
+     assigns it to this investigator). ---- */
+  const [subs, setSubs] = useState([])
+  const [subsLoading, setSubsLoading] = useState(true)
+  const [subsError, setSubsError] = useState('')
+  const [subsSuccess, setSubsSuccess] = useState('')
+  const [expandedId, setExpandedId] = useState(null)
+  const [respondText, setRespondText] = useState('')
+  const [respondError, setRespondError] = useState('')
+  const [responding, setResponding] = useState(false)
+
+  const loadSubs = async () => {
+    setSubsLoading(true)
+    try {
+      const res = await submissionsAPI.mine()
+      setSubs(Array.isArray(res.data) ? res.data : [])
+      setSubsError('')
+    } catch (err) {
+      setSubsError(errorMessage(err, 'Could not load your submissions.'))
+    } finally {
+      setSubsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadSubs()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const handleRespond = async (caseId) => {
+    setRespondError('')
+    setSubsSuccess('')
+    if (!respondText.trim()) {
+      setRespondError('Provide the requested information.')
+      return
+    }
+    setResponding(true)
+    try {
+      await submissionsAPI.respond(caseId, { response_note: respondText.trim() })
+      setRespondText('')
+      setSubsSuccess('Information sent — the submission returned to Pending Admin Review.')
+      await loadSubs()
+    } catch (err) {
+      setRespondError(errorMessage(err, 'Could not send the response.'))
+    } finally {
+      setResponding(false)
+    }
+  }
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
@@ -98,6 +155,7 @@ export default function SubmitCase() {
       })
       setForm(EMPTY)
       setFiles([])
+      loadSubs()
     } catch (err) {
       setError(errorMessage(err, 'Submission failed. Please try again.'))
     } finally {
@@ -162,7 +220,19 @@ export default function SubmitCase() {
           )}
 
           <div className="mt-6 flex flex-col sm:flex-row justify-center gap-2.5">
-            <button className="btn-primary" onClick={() => navigate('/cases')}>
+            <button
+              className="btn-primary"
+              onClick={() => {
+                setDone(null)
+                setTimeout(
+                  () =>
+                    document
+                      .getElementById('my-submissions')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                  80
+                )
+              }}
+            >
               Track My Submission
             </button>
             <button className="btn-outline" onClick={() => setDone(null)}>
@@ -364,7 +434,7 @@ export default function SubmitCase() {
           <button
             type="button"
             className="btn-outline py-2.5"
-            onClick={() => navigate('/cases')}
+            onClick={() => navigate('/dashboard')}
             disabled={submitting}
           >
             Cancel
@@ -384,6 +454,202 @@ export default function SubmitCase() {
           </button>
         </div>
       </form>
+
+      {/* ---------- My Submissions: tracking view of OWN submissions ---------- */}
+      <div id="my-submissions" className="card overflow-hidden !p-0 scroll-mt-24">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[var(--border)]">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+              <Inbox className="w-4 h-4 text-[var(--accent)]" />
+              My Submissions
+            </h2>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              Track the review status of what you sent. Case data stays hidden until the
+              Administrator assigns the case to you.
+            </p>
+          </div>
+          <button onClick={loadSubs} className="btn-outline text-xs shrink-0" disabled={subsLoading}>
+            <RefreshCw className={`w-3.5 h-3.5 inline mr-1.5 -mt-0.5 ${subsLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+
+        {subsError && (
+          <div role="alert" className="mx-4 sm:mx-5 mt-3 flex items-start gap-2.5 rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+            <AlertTriangle className="w-3.5 h-3.5 text-[var(--danger)] shrink-0 mt-0.5" />
+            <span>{subsError}</span>
+          </div>
+        )}
+        {subsSuccess && (
+          <div role="status" className="mx-4 sm:mx-5 mt-3 flex items-start gap-2.5 rounded-lg border border-[var(--success)] bg-[var(--success-soft)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+            <CheckCircle2 className="w-3.5 h-3.5 text-[var(--success)] shrink-0 mt-0.5" />
+            <span>{subsSuccess}</span>
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead>
+              <tr>
+                <th className="table-header">Reference</th>
+                <th className="table-header">Title</th>
+                <th className="table-header">Status</th>
+                <th className="table-header">Submitted</th>
+                <th className="table-header">Case Access</th>
+                <th className="table-header w-24" />
+              </tr>
+            </thead>
+            <tbody>
+              {subsLoading && subs.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="table-cell text-center py-8 text-xs text-[var(--text-muted)]">
+                    <RefreshCw className="w-4 h-4 inline animate-spin text-[var(--accent)] mr-2 -mt-0.5" />
+                    Loading your submissions…
+                  </td>
+                </tr>
+              ) : subs.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="table-cell">
+                    <div className="py-10 text-center">
+                      <Inbox className="w-8 h-8 mx-auto text-[var(--text-muted)] opacity-50" />
+                      <p className="mt-2.5 text-sm text-[var(--text-secondary)]">No submissions yet.</p>
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                        Use the form above to submit your first case for review.
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                subs.map((s) => {
+                  const meta = statusMeta(s.status)
+                  const access = s.assigned_to_me
+                    ? { text: 'Assigned to you', cls: 'badge-valid' }
+                    : s.assigned
+                      ? { text: 'Assigned', cls: 'badge-info' }
+                      : { text: 'Awaiting assignment', cls: 'badge-warn' }
+                  const open = expandedId === s.id
+                  return (
+                    <Fragment key={s.id}>
+                      <tr className="border-b border-[var(--border)]">
+                        <td className="table-cell mono text-xs text-[var(--accent)] whitespace-nowrap">
+                          {s.submission_ref || `#${s.id}`}
+                        </td>
+                        <td className="table-cell text-sm text-[var(--text-primary)]">
+                          <span className="block max-w-[16rem] truncate">{s.title}</span>
+                          <span className="block text-[11px] mono text-[var(--text-muted)]">
+                            {s.case_number}
+                          </span>
+                        </td>
+                        <td className="table-cell whitespace-nowrap">
+                          <span className={`badge ${meta.badge}`}>{meta.label}</span>
+                        </td>
+                        <td className="table-cell text-xs mono text-[var(--text-muted)] whitespace-nowrap">
+                          {fmtDate(s.submitted_at || s.created_at)}
+                        </td>
+                        <td className="table-cell whitespace-nowrap">
+                          <span className={`badge ${access.cls}`}>{access.text}</span>
+                        </td>
+                        <td className="table-cell text-right">
+                          <button
+                            className="btn-outline text-xs py-1 px-2.5 inline-flex items-center gap-1"
+                            onClick={() => {
+                              setExpandedId(open ? null : s.id)
+                              setRespondError('')
+                              setSubsSuccess('')
+                            }}
+                            aria-expanded={open}
+                          >
+                            {open ? 'Close' : 'Details'}
+                            <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+                          </button>
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr className="border-b border-[var(--border)] bg-[var(--bg-elevated)]">
+                          <td colSpan={6} className="table-cell">
+                            <div className="space-y-3.5 py-1">
+                              {s.review_note && (
+                                <div className="rounded-lg border border-[var(--info)] bg-[var(--info-soft)] p-3">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--info)]">
+                                    Administrator review note
+                                    <span className="font-mono normal-case tracking-normal ml-2">
+                                      {fmtDate(s.reviewed_at)}
+                                    </span>
+                                  </p>
+                                  <p className="mt-1.5 text-sm text-[var(--text-secondary)] whitespace-pre-wrap">
+                                    {s.review_note}
+                                  </p>
+                                </div>
+                              )}
+
+                              {s.status === 'additional_info_required' && (
+                                <form
+                                  onSubmit={(e) => {
+                                    e.preventDefault()
+                                    handleRespond(s.id)
+                                  }}
+                                  className="space-y-2"
+                                >
+                                  <label className="label" htmlFor="respond-note">
+                                    Additional Information Requested{' '}
+                                    <span className="text-[var(--danger)]">*</span>
+                                  </label>
+                                  <textarea
+                                    id="respond-note"
+                                    rows={3}
+                                    className={`input w-full${respondError ? ' border-[var(--danger)] focus:border-[var(--danger)] focus:ring-[var(--danger)]' : ''}`}
+                                    value={respondText}
+                                    onChange={(e) => setRespondText(e.target.value)}
+                                    placeholder="Answer the Administrator's request…"
+                                  />
+                                  {respondError && (
+                                    <p className="text-xs text-[var(--danger)]">{respondError}</p>
+                                  )}
+                                  <button type="submit" className="btn-primary text-sm py-2" disabled={responding}>
+                                    {responding ? (
+                                      <RefreshCw className="w-3.5 h-3.5 inline animate-spin mr-1.5 -mt-0.5" />
+                                    ) : (
+                                      <Send className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5" />
+                                    )}
+                                    Send Response
+                                  </button>
+                                </form>
+                              )}
+
+                              {s.response_note && (
+                                <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                                    Your previous response
+                                    <span className="font-mono normal-case tracking-normal ml-2">
+                                      {fmtDate(s.responded_at)}
+                                    </span>
+                                  </p>
+                                  <p className="mt-1.5 text-sm text-[var(--text-secondary)] whitespace-pre-wrap">
+                                    {s.response_note}
+                                  </p>
+                                </div>
+                              )}
+
+                              <p className="flex items-start gap-1.5 text-[11px] text-[var(--text-muted)]">
+                                <Lock className="w-3.5 h-3.5 shrink-0 mt-px" />
+                                {s.assigned_to_me
+                                  ? 'The Administrator assigned this case to you — it is now open under My Cases.'
+                                  : s.assigned
+                                    ? 'The Administrator assigned this submission to an investigator. Case details stay hidden from this tracking view.'
+                                    : 'This submission is visible to the Administrator only. It appears under My Cases once the Administrator assigns it to you.'}
+                              </p>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   )
 }

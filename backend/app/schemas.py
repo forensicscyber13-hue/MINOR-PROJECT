@@ -172,6 +172,31 @@ class CaseRespondIn(BaseModel):
     response_note: str = Field(min_length=1, max_length=4000)
 
 
+class SubmissionTrackingOut(BaseModel):
+    """The submitting investigator's tracking view of their OWN submission.
+
+    Tracking fields only — never case content, evidence, reports, feedback,
+    admin internal notes or who else is involved. `assigned` reports whether
+    an active assignment exists (so the UI can explain why the case is not
+    in "My Cases" yet) without exposing identities."""
+
+    id: int
+    submission_ref: Optional[str] = None
+    case_number: str
+    title: str
+    status: str
+    submitted_at: Optional[datetime] = None
+    created_at: datetime
+    # Submission dialogue (the review note is addressed to this submitter)
+    review_note: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    response_note: Optional[str] = None
+    responded_at: Optional[datetime] = None
+    # Assignment state — booleans only, no user identities
+    assigned: bool = False
+    assigned_to_me: bool = False
+
+
 class SubmissionOut(BaseModel):
     """Result of POST /cases/submit."""
 

@@ -34,9 +34,20 @@ def admin_ids(db) -> list[int]:
 
 
 def case_participants(db, case: models.Case) -> list[int]:
-    """Everyone with a stake in a case: owner, assigned and shared users."""
-    ids = [case.owner_id]
-    if case.assigned_to:
-        ids.append(case.assigned_to)
-    ids.extend(a.user_id for a in (case.assignments or []))
+    """Everyone entitled to case updates: every Administrator plus every
+    investigator holding an ACTIVE assignment.
+
+    The submitting investigator is included only while assigned — an
+    unassigned submission is visible to the Administrator alone, so a
+    report-ready notification never reaches someone who cannot open it."""
+    ids = admin_ids(db)
+    ids.extend(
+        a.user_id
+        for a in db.query(models.CaseAssignment)
+        .filter(
+            models.CaseAssignment.case_id == case.id,
+            models.CaseAssignment.status == "active",
+        )
+        .all()
+    )
     return ids

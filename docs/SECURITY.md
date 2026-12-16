@@ -11,8 +11,40 @@
 ## Authentication & RBAC
 - Stateless JWT (HS256) with configurable expiry.
 - Passwords hashed with bcrypt.
-- Roles: `admin` (all cases, engines, audit log, user management), `investigator` (own / assigned / shared cases only). The startup migration normalizes any other role value to `investigator`.
-- Route-level guards via `require_role([...])` / `require_admin`; per-case authorization via `ensure_case_access()` (owner, assigned or explicitly shared — never trust a case id from the client).
+- Roles: `admin` (all cases, engines, audit log, user management) and `investigator` — exactly two. The startup migration normalizes any other role value to `investigator`.
+- Route-level guards via `require_role([...])` / `require_admin`.
+
+## Case Access Control (assignment-only, IDOR-proof)
+- An investigator can reach a case **only through an explicit,
+  Administrator-created `CaseAssignment` record** (case ID, investigator
+  user ID, assigned-by admin user ID, assignment timestamp, `status`
+  `active`/`revoked`, `permissions`). Submitting a case grants **zero**
+  access: it is visible to admins only until the admin accepts and assigns
+  it to a chosen investigator.
+- `ensure_case_access()` / `can_access_case()` (in `deps.py`) re-check
+  authentication → role → active assignment for **that exact user and
+  case** on every case, evidence, report, feedback, notification, download
+  and search endpoint — enforcement is server-side only; the frontend
+  never decides visibility.
+- **IDOR-proof:** tampered ids, modified URLs, cross-case id swaps and
+  self-grant attempts all fail; missing resources → `404`, forbidden →
+  `403` with a generic detail that discloses no case content, evidence,
+  storage paths, internal notes or whether another investigator's case
+  exists.
+- **Revocation is immediate:** revoking flips the assignment row to
+  `revoked` (rows are never deleted), closing list/detail/evidence/
+  report/feedback access at once while audit logs, feedback and past
+  notifications are preserved; the revocation itself is written to the
+  audit trail and notified to the investigator.
+- Report visibility additionally requires **admin release**: reports are
+  only served to assigned investigators when uploaded by an admin;
+  investigators can never upload/release a report.
+- Only an authenticated admin may create, modify, revoke or approve
+  assignments (`/assign`, `/share`, `DELETE /share/{id}`, `/review`,
+  `/status`, `PATCH /cases/{id}`) — investigators and anonymous callers
+  get `403`/`401`.
+- Proven by `_smoke/assignment_access_test.py`: 3 accounts (admin,
+  investigator A, investigator B) × 10 required scenarios, all passing.
 
 ## Secrets Management
 - `SECRET_KEY`, `GEMINI_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` are backend-only, loaded from `.env`.

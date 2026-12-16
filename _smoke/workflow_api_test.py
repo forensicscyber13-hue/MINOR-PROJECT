@@ -98,6 +98,22 @@ check("admin request_info", r.status_code == 200 and r.json()["status"] == "addi
 # Investigator responds
 r = requests.post(f"{BASE}/cases/{cid}/respond", json={"response_note": "Sample from workstation WS-12"}, headers=inv, timeout=15)
 check("investigator respond", r.status_code == 200 and r.json()["status"] == "pending_review", r.status_code)
+
+# Submission tracking view: own submissions only, tracking fields only —
+# never case content, evidence or who is involved.
+r = requests.get(f"{BASE}/cases/submissions/mine", headers=inv, timeout=15)
+mine = r.json() if r.status_code == 200 else []
+row = next((s for s in mine if s.get("id") == cid), None)
+check("owner tracks own submission", r.status_code == 200 and row is not None, r.status_code)
+check("tracking view carries no case content",
+      row is not None and not any(k in row for k in
+          ("description", "case_details", "investigation_request",
+           "owner_username", "assigned_username", "reviewed_by")),
+      sorted(row.keys()) if row else None)
+r = requests.get(f"{BASE}/cases/submissions/mine", headers=inv2, timeout=15)
+check("others submissions not listed",
+      r.status_code == 200 and not any(s.get("id") == cid for s in r.json()),
+      r.status_code)
 # Accept with unique case number
 r = requests.post(f"{BASE}/cases/{cid}/review", json={"action": "accept", "case_number": "FC-2026-TEST-001", "note": "ok"}, headers=admin, timeout=15)
 check("admin accept + case number", r.status_code == 200 and r.json()["case_number"] == "FC-2026-TEST-001", f"{r.status_code} {r.text[:150]}")
@@ -141,6 +157,9 @@ r = requests.get(f"{BASE}/cases/{cid}/evidence", headers=inv2, timeout=15)
 # evidence router path is /evidence/{case_id}
 r = requests.get(f"{BASE}/evidence/{cid}", headers=inv2, timeout=15)
 check("inv2 sees evidence when assigned", r.status_code == 200, r.status_code)
+# The submitting investigator (owner) was NOT assigned — no case access.
+r = requests.get(f"{BASE}/cases/{cid}", headers=inv, timeout=15)
+check("unassigned owner case GET denied 403", r.status_code == 403, r.status_code)
 
 # Report upload (admin) -> download (inv2) -> denied for stranger
 r = requests.post(f"{BASE}/cases/{cid}/reports",
@@ -151,7 +170,7 @@ rid = r.json().get("id") if r.status_code == 200 else None
 r = requests.get(f"{BASE}/reports/{rid}/download", headers=inv2, timeout=15)
 check("inv2 downloads assigned report", r.status_code == 200, r.status_code)
 r = requests.get(f"{BASE}/reports/{rid}/download", headers=inv, timeout=15)
-check("owner downloads report", r.status_code == 200, r.status_code)
+check("unassigned owner report download denied 403", r.status_code == 403, r.status_code)
 
 # inv3 stranger denied
 inv3 = None
@@ -164,11 +183,16 @@ if inv3:
     r = requests.get(f"{BASE}/cases/{cid}/reports", headers=inv3, timeout=15)
     check("stranger case reports 403", r.status_code == 403, r.status_code)
 
-# Feedback
+# Feedback — assignment-only: the unassigned owner is denied, the assigned
+# investigator files it (case is at report_ready after the upload above)
 r = requests.post(f"{BASE}/cases/{cid}/feedback",
                   json={"category": "Missing Information", "description": "Need network logs", "remarks": "urgent"},
                   headers=inv, timeout=15)
-check("owner submits feedback", r.status_code == 200, f"{r.status_code} {r.text[:200]}")
+check("unassigned owner feedback denied 403", r.status_code == 403, r.status_code)
+r = requests.post(f"{BASE}/cases/{cid}/feedback",
+                  json={"category": "Missing Information", "description": "Need network logs", "remarks": "urgent"},
+                  headers=inv2, timeout=15)
+check("assigned investigator submits feedback", r.status_code == 200, f"{r.status_code} {r.text[:200]}")
 fid = r.json().get("id") if r.status_code == 200 else None
 r = requests.post(f"{BASE}/cases/{cid}/feedback",
                   json={"category": "Other", "description": "x"}, headers=admin, timeout=15)
@@ -189,14 +213,19 @@ check("inv2 has assignment notification", any("assigned" in n["message"].lower()
       [n["message"] for n in r.json()][:3])
 
 # Disallowed file upload type (evidence store is forensic: .exe/.bin are
-# legitimate evidence, but script/page types are not on the allow-list)
-r = requests.post(f"{BASE}/evidence/{cid}/upload",
-                  files={"file": ("page.html", io.BytesIO(b"<html>"), "text/html")},
-                  headers=inv, timeout=15)
-check("html upload rejected", r.status_code == 400, r.status_code)
+# legitimate evidence, but script/page types are not on the allow-list).
+# Access is checked first: the unassigned owner cannot upload at all.
 r = requests.post(f"{BASE}/evidence/{cid}/upload",
                   files={"file": ("note2.txt", io.BytesIO(b"ok"), "text/plain")},
                   headers=inv, timeout=15)
+check("unassigned owner upload denied 403", r.status_code == 403, r.status_code)
+r = requests.post(f"{BASE}/evidence/{cid}/upload",
+                  files={"file": ("page.html", io.BytesIO(b"<html>"), "text/html")},
+                  headers=inv2, timeout=15)
+check("html upload rejected", r.status_code == 400, r.status_code)
+r = requests.post(f"{BASE}/evidence/{cid}/upload",
+                  files={"file": ("note2.txt", io.BytesIO(b"ok"), "text/plain")},
+                  headers=inv2, timeout=15)
 check("allowed txt upload accepted", r.status_code == 200, r.status_code)
 
 # File size limit (set small via header? just trust config) - skip

@@ -266,6 +266,83 @@ def migrate_legacy_roles_and_statuses():
 
 
 @app.on_event("startup")
+def migrate_case_assignments():
+    """Upgrade legacy case-assignment rows to the assignment-only model.
+
+    * The old ``granted_by`` column is copied into ``assigned_by``.
+    * Rows written by the old share endpoint have no status/timestamps —
+      they become active grants dated at creation (access is preserved for
+      legitimately shared cases, and every future change goes through the
+      assign/revoke endpoints).
+    * Cases carrying the old ``assigned_to`` pointer without a row get their
+      assignment record reconstructed, so an existing assignment keeps
+      working under the new enforcement.
+    Idempotent; runs on every boot. Existing user data is never touched.
+    """
+    db = next(get_db())
+    try:
+        from sqlalchemy import inspect as sa_inspect
+
+        insp = sa_inspect(engine)
+        cols = {c["name"] for c in insp.get_columns("case_assignments")}
+        # Fresh databases never had the legacy columns — only run the
+        # statements whose source column actually exists.
+        if "assigned_by" in cols and "granted_by" in cols:
+            db.execute(text(
+                "UPDATE case_assignments SET assigned_by = granted_by "
+                "WHERE assigned_by IS NULL"
+            ))
+        if "status" in cols:
+            db.execute(text(
+                "UPDATE case_assignments SET status = 'active' WHERE status IS NULL"
+            ))
+        if "assigned_at" in cols and "created_at" in cols:
+            db.execute(text(
+                "UPDATE case_assignments SET assigned_at = created_at WHERE assigned_at IS NULL"
+            ))
+        if "permissions" in cols:
+            db.execute(text(
+                "UPDATE case_assignments SET permissions = 'full' WHERE permissions IS NULL"
+            ))
+
+        # Reconstruct missing rows for legacy assigned_to pointers.
+        admin = (
+            db.query(models.User)
+            .filter(models.User.role == "admin", models.User.is_active.is_(True))
+            .first()
+        )
+        if admin:
+            assigned_cases = (
+                db.query(models.Case)
+                .filter(models.Case.assigned_to.isnot(None))
+                .all()
+            )
+            for c in assigned_cases:
+                exists = (
+                    db.query(models.CaseAssignment)
+                    .filter(
+                        models.CaseAssignment.case_id == c.id,
+                        models.CaseAssignment.user_id == c.assigned_to,
+                        models.CaseAssignment.status == "active",
+                    )
+                    .first()
+                )
+                if not exists:
+                    db.add(models.CaseAssignment(
+                        case_id=c.id, user_id=c.assigned_to,
+                        assigned_by=admin.id, status="active",
+                        permissions="full",
+                    ))
+                    print(f"[migrate] reconstructed assignment row for case {c.case_number}")
+        db.commit()
+    except Exception as exc:  # pragma: no cover - defensive
+        print(f"[migrate] case assignment upgrade skipped: {exc}")
+        db.rollback()
+    finally:
+        db.close()
+
+
+@app.on_event("startup")
 def seed_case_studies():
     """Re-create the 10 demo case-study documents whenever the database is empty.
 
@@ -305,6 +382,22 @@ def seed_case_studies():
             shutil.copy2(doc, staged)
             evidence_service.ingest_evidence(db, case.id, str(staged), admin.id)
         count = db.query(models.Evidence).filter(models.Evidence.case_id == case.id).count()
+
+        # Assignment-only access: the demo dataset is explicitly GRANTED to
+        # the seeded investigator (never implicitly visible). Recorded like
+        # any admin assignment: who granted it, when, status active.
+        demo_inv = (
+            db.query(models.User)
+            .filter(models.User.username == "investigator", models.User.is_active.is_(True))
+            .first()
+        )
+        if demo_inv:
+            db.add(models.CaseAssignment(
+                case_id=case.id, user_id=demo_inv.id, assigned_by=admin.id,
+                status="active", permissions="full",
+            ))
+            db.commit()
+            print(f"seed_case_studies: assigned {case.case_number} to investigator")
         print(f"seed_case_studies: restored case {case.case_number} with {count} documents")
     except Exception:
         # Never take the API down over demo data — log and continue.

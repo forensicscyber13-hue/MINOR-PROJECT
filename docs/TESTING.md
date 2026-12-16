@@ -15,7 +15,7 @@
 ### 3. Cases
 - [ ] Administrator: create a case → appears in case list with status `accepted`
 - [ ] Investigator: submit a case → receives a unique `SUB-…` reference, status `pending_review`
-- [ ] Investigator sees only their own / assigned / shared cases (cross-access → 403)
+- [ ] Investigator sees **only cases the Administrator explicitly assigned to them** — their own submissions, other investigators' cases and unassigned cases are hidden (direct access → 403); the tracking view (`/submit-case`) shows their submissions' status only, never case content
 - [ ] Administrator accepts a submission with a unique case number → duplicate number → 409
 - [ ] Administrator can set any of the 10 lifecycle statuses; invalid status → 400
 
@@ -51,24 +51,52 @@
 - [ ] Each re-upload creates a new immutable version (`v1`, `v2`, …)
 - [ ] Investigator files feedback only while status is `report_ready`/`feedback_submitted` → stored in its own table (report version unchanged)
 - [ ] Admin responds to feedback → visible to the filing investigator
-- [ ] Assignment/share grants access (investigator now sees case + evidence + notifications); unassign/revoke removes it
+- [ ] Assignment grants access (investigator now sees case + evidence + notifications); revoke removes it **immediately** (list, downloads and evidence all 403) while audit log and feedback are preserved
 - [ ] Notifications: mark one / mark all read — only ever the caller's own rows
 
 ### 10. Admin ↔ Investigator workflow (automated)
-- `python _smoke/workflow_api_test.py` — **56 API checks** against a local
-  uvicorn on a fresh DB: submission → request-info → respond → accept (duplicate
-  case number 409), cross-investigator denials (403 on case, evidence and report
-  APIs), admin-only engines/audit/users gates, forced
+- `python _smoke/workflow_api_test.py` — **55 API checks** against a local
+  uvicorn on a fresh DB: submission → request-info → respond (owner
+  tracking view, no case content) → accept (duplicate case number 409),
+  cross-investigator denials (403 on case, evidence and report APIs) and
+  unassigned-owner denials (403 on case GET, report download, feedback and
+  upload), admin-only engines/audit/users gates, forced
   `investigator` registration role, report upload/download authorization,
   feedback rules, notifications, upload validation and review-queue guards.
 - `node _smoke/workflow_ui_test.js` — **16 browser checks** (2 investigator
   accounts + 1 admin) against the production bundle via `local_serve.py`:
   registration without a role choice, rejected unknown login, role-split
   navigation, submit with
-  evidence → `SUB-…` reference, review round-trip, unique case number with 409,
-  cross-access denial, assignment + notification, evidence access when
-  assigned, engine gating, report upload/download, feedback round-trip,
+  evidence → `SUB-…` reference, review round-trip from the **My
+  Submissions tracking view** (status + review dialogue only), unique case
+  number with 409, cross-access denial, assignment + notification,
+  evidence access when assigned, engine gating, report download by the
+  **assigned** investigator (unassigned owner denied), feedback round-trip
+  (filed by the assigned investigator; owner sees nothing),
   notifications mark-all-read and the 10-status lifecycle on both dashboards.
+
+### 11. Assignment-only access control (automated, mandatory)
+- `python _smoke/assignment_access_test.py` — the **3-account, 10-scenario
+  security suite** (admin + investigator A `sec_a` + investigator B
+  `sec_b`, fresh local DB, never runs against live):
+  1. submit → **no access** until the admin assigns (list hidden, case/
+     evidence/reports 403, generic 403 detail, tracking view only)
+  2. A assigned → A accesses case + evidence + tracking shows `assigned_to_me`
+  3. B cannot reach or **discover** A's case (list, search, direct GET,
+     evidence, reports, feedback, my-reports/my-feedback/submissions)
+  4. B assigned to B's own case → B sees B only
+  5. A cannot access B's case
+  6. no unassigned report/evidence access (admin release required;
+     investigator cannot upload/release reports)
+  7. **revocation blocks immediately** (list/case/evidence/report/
+     feedback all 403; audit entry + notification; feedback preserved)
+  8. **tampered ids/URLs never bypass** (cross-case swaps, missing → 404,
+     malformed → 422/404, privilege endpoints 403, self-grant attempt fails)
+  9. admin keeps full access (all cases, evidence, reports, feedback,
+     audit, users)
+  10. assignment lifecycle is **admin-only** (investigator/anonymous
+      assign/share/revoke/review/status → 403/401; re-assignment restores
+      access; audit holds `assign_case` + `unshare_case`)
 
 ## Automated Testing
 No pytest suite is included in this delivery. To add:

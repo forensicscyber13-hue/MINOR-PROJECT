@@ -43,39 +43,49 @@ def require_role(allowed_roles: list[str]):
 require_admin = require_role(["admin"])
 
 
-def can_access_case(db: Session, user: models.User, case: models.Case) -> bool:
-    """Ownership- and assignment-based authorization for one case.
+def active_assignment(db: Session, user: models.User,
+                      case: models.Case | None) -> models.CaseAssignment | None:
+    """The caller's ACTIVE assignment row for this case, if any.
 
-    A case number or case id is an identifier, never an authorization token:
-    every request must pass through this check. Access is granted to
-      * the Administrator (unrestricted), and
-      * the Investigator who submitted the case (owner),
-      * an Investigator the Administrator assigned the case to, and
-      * an Investigator the Administrator explicitly shared the case with.
-    """
-    if user.role == "admin":
-        return True
-    if case.owner_id == user.id:
-        return True
-    if case.assigned_to and case.assigned_to == user.id:
-        return True
+    Only an Administrator-created assignment grants an Investigator access;
+    rows in any other state (revoked, legacy) grant nothing."""
+    if case is None or user is None:
+        return None
     return (
         db.query(models.CaseAssignment)
         .filter(
             models.CaseAssignment.case_id == case.id,
             models.CaseAssignment.user_id == user.id,
+            models.CaseAssignment.status == "active",
         )
         .first()
-        is not None
     )
+
+
+def can_access_case(db: Session, user: models.User, case: models.Case) -> bool:
+    """Assignment-only, IDOR-proof authorization for one case.
+
+    A case id, case number, report id or evidence id is an identifier, never
+    an authorization token: every request must pass through this check.
+    Access is granted to
+      * the Administrator (unrestricted), and
+      * an Investigator holding an ACTIVE assignment row the Administrator
+        created for exactly this case and exactly this user.
+    Submitting a case, owning it, or knowing its id grants nothing: the
+    submitting investigator has zero access until the Administrator assigns
+    the case, and revocation (status -> revoked) blocks every path at once.
+    """
+    if user.role == "admin":
+        return True
+    return active_assignment(db, user, case) is not None
 
 
 def ensure_case_access(db: Session, user: models.User, case: models.Case | None,
                        not_found: str = "Case not found") -> models.Case:
     """404 when the case does not exist, 403 when the caller may not see it.
 
-    A non-owner is told 403 only for cases that exist — enumeration via 404
-    vs 403 is not possible for ids that are missing (those stay 404)."""
+    The 403 detail is deliberately generic: it never reveals who owns or is
+    assigned to the case, or why access was denied."""
     if case is None:
         raise HTTPException(status_code=404, detail=not_found)
     if not can_access_case(db, user, case):

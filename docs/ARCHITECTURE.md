@@ -46,8 +46,8 @@ EvidenceFusion AI is a modular, full-stack digital forensics platform. The backe
 - Pydantic v2 schemas for request/validation
 - JWT (HS256) stateless authentication
 - Role-Based Access Control (RBAC): `admin`, `investigator`
-- Per-case authorization: `ensure_case_access()` / `can_access_case()` in `deps.py` — owner, assigned or explicitly shared, re-checked on every case/evidence/report API and file download
-- Workflow routers: `cases` (submit → review → respond → status → assign → share), `reports`, `feedback`, `notifications`, `users` (admin management); engines, AI summary, correlation and `/audit/` are admin-only
+- Per-case authorization: `ensure_case_access()` / `can_access_case()` in `deps.py` — **assignment-only**: an investigator passes only with an active `CaseAssignment` for that exact user and case (admin always passes; owner auto-access removed), re-checked on every case/evidence/report/feedback/notification API and file download; 403 is generic, 404 for missing ids (IDOR-proof)
+- Workflow routers: `cases` (submit → review → respond → status → assign → share → `/submissions/mine` tracking view), `reports`, `feedback`, `notifications`, `users` (admin management); engines, AI summary, correlation and `/audit/` are admin-only
 - CORS middleware
 
 ### 3. Service Layer (Forensic Engines)
@@ -65,12 +65,18 @@ Each engine is an independent service with well-defined functions:
   `CaseNotification`
 - The `Case` entity doubles as the submission record (`submission_ref`,
   review/response fields) — submission metadata and case metadata share one row
-  so status transitions are atomic; assignment grants, report versions,
+  so status transitions are atomic; assignment grants (case + investigator +
+  assigned-by admin + timestamp + active/revoked status + permissions),
+  report versions,
   feedback and notifications are separate tables with foreign keys to
   `Case` / `User`
-- Startup migration (`migrate_legacy_roles_and_statuses`, idempotent) normalizes
+- Startup migrations (both idempotent): `migrate_legacy_roles_and_statuses`
+  normalizes
   stray account roles and maps legacy case statuses to the 10-state
-  lifecycle; new columns are added automatically by SQLAlchemy `create_all`
+  lifecycle; `migrate_case_assignments` upgrades legacy `CaseAssignment`
+  rows (`granted_by` → `assigned_by`, backfills `status`/`assigned_at`/
+  `permissions`) and reconstructs rows for legacy `assigned_to` pointers;
+  new columns are added automatically by SQLAlchemy `create_all`
 - Swappable to PostgreSQL by changing `DATABASE_URL` (SQLAlchemy abstraction)
 
 ### 5. Storage Layer

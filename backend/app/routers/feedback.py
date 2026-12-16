@@ -9,7 +9,6 @@ from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
@@ -147,23 +146,23 @@ def list_all_feedback(db: Session = Depends(get_db),
 @router.get("/feedback/mine", response_model=List[schemas.FeedbackOut])
 def list_my_feedback(db: Session = Depends(get_db),
                      current_user: models.User = Depends(get_current_user)):
-    """Investigator: feedback they filed on their own cases."""
+    """Investigator: feedback on cases they are ASSIGNED to.
+
+    Ownership grants nothing — an unassigned submission contributes no
+    feedback visibility, and a revoked assignment removes it at once."""
     if current_user.role == "admin":
         return list_all_feedback(db=db, current_user=current_user)
-    shared = (
+    assigned = (
         db.query(models.CaseAssignment.case_id)
-        .filter(models.CaseAssignment.user_id == current_user.id)
+        .filter(
+            models.CaseAssignment.user_id == current_user.id,
+            models.CaseAssignment.status == "active",
+        )
         .subquery()
     )
     case_ids = (
         db.query(models.Case.id)
-        .filter(
-            or_(
-                models.Case.owner_id == current_user.id,
-                models.Case.assigned_to == current_user.id,
-                models.Case.id.in_(shared),
-            )
-        )
+        .filter(models.Case.id.in_(assigned))
         .subquery()
     )
     return (

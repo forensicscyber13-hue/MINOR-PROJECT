@@ -113,6 +113,10 @@ export const submissionsAPI = {
   assign: (id, userId) => api.post(`/cases/${id}/assign`, { user_id: userId }),
   share: (id, userId) => api.post(`/cases/${id}/share`, { user_id: userId }),
   unshare: (id, userId) => api.delete(`/cases/${id}/share/${userId}`),
+  // The submitting investigator's OWN tracking view (status + review
+  // dialogue only — never case content; access to the case itself still
+  // requires an explicit Administrator assignment).
+  mine: () => api.get('/cases/submissions/mine'),
 }
 
 /* ---- Final analysed reports (Admin uploads, case parties download) ---- */
