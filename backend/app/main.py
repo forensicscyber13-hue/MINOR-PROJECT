@@ -193,10 +193,17 @@ async def spa_fallback(request: Request, call_next):
 
 @app.on_event("startup")
 def seed_default_users():
-    """Seed the demo accounts (admin, investigator) at boot.
+    """Seed the demo accounts (admin, investigator, investigator2) at boot.
 
-    Only two roles exist: administrator and investigator. Not just for local
-    development: seed_case_studies() below depends on the admin account
+    Only two roles exist: administrator and investigator — but three demo
+    accounts, each with its OWN unique password so a reviewer can sign in
+    as all three side by side:
+      * admin          -> Admin@123         (Administrator)
+      * investigator   -> Investigator@123  (Investigator 1)
+      * investigator2  -> Investigator@1122 (Investigator 2)
+    Credentials live only in this server-side seed; they are never written
+    to the frontend, docs or config. Not just for local development:
+    seed_case_studies() below depends on the admin account
     existing, so production containers seed these too whenever Render's
     ephemeral disk comes up empty. Existing users are never touched.
     """
@@ -222,6 +229,16 @@ def seed_default_users():
                 is_verified=True,
             )
             db.add(inv)
+        if not db.query(models.User).filter(models.User.username == "investigator2").first():
+            inv2 = models.User(
+                email="investigator2@evidencefusion.local",
+                username="investigator2",
+                hashed_password=get_password_hash("Investigator@1122"),
+                role="investigator",
+                is_active=True,
+                is_verified=True,
+            )
+            db.add(inv2)
         db.commit()
     finally:
         db.close()

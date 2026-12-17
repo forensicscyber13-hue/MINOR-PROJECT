@@ -144,8 +144,11 @@ The platform follows an ingest-once, verify-always architecture with three integ
 - **Startup migration** (`migrate_legacy_roles_and_statuses` in
   `backend/app/main.py`, idempotent): any account role outside admin/investigator
   is normalized to `investigator`; legacy `open`/`archived` case rows become `closed` (unknown
-  statuses become `pending_review`); the seed creates exactly two accounts —
-  admin + investigator.
+  statuses become `pending_review`); the seed creates exactly three demo
+  accounts — one administrator and two investigators (Investigator 1 and
+  Investigator 2), each with its own unique password; credentials live
+  server-side only in `seed_default_users` and are never written to the
+  frontend, docs or config.
 - **Both roles in one browser**: each tab pins its own session in
   `sessionStorage` (seeded from `localStorage` on first use — see
   `frontend/src/utils/session.js`), so an Administrator tab and an Investigator
