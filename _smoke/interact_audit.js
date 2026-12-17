@@ -279,11 +279,17 @@ const fail = (m) => { throw new Error(m); };
     await page.waitForTimeout(1200);
     await page.fill('input[placeholder="e.g. Production API"]', kname);
     await page.click('button:has-text("Create API Key")');
-    await page.waitForTimeout(2500);
-    if (!(await bodyText()).includes('Copy this key now')) fail('key not shown after create');
+    // Poll instead of a fixed sleep: a live Render roundtrip for the
+    // create call can exceed 2.5 s on its own.
+    await page.waitForFunction(
+      () => document.body.innerText.includes('Copy this key now'),
+      { timeout: 30000 },
+    ).catch(() => fail('key not shown after create'));
     await page.getByRole('button', { name: 'Delete', exact: true }).first().click();
-    await page.waitForTimeout(2500);
-    if ((await bodyText()).includes(kname)) fail('key still listed after delete');
+    await page.waitForFunction(
+      (n) => !document.body.innerText.includes(n),
+      kname, { timeout: 30000 },
+    ).catch(() => fail('key still listed after delete'));
     return 'created + deleted ' + kname;
   });
 

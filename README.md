@@ -323,6 +323,7 @@ Every check below runs against the **live production deployment**.
 | Offline case-study parsing | `test_documents.py` | 10/10 documents · 13 sections · findings + graph |
 | Local API round-trip | `test_api.py` | auth, cases, evidence, content — pass |
 | Live API endpoint sweep | `sweep_api.py` | **17/17 endpoints OK** (local + live) |
+| Live Access Management endpoints (read-only) | `_smoke/live_assignments_check.py` | **14/14 PASS** (live: history/transfer gates, default-deny seed, unassigned 403s) |
 | Admin↔Investigator API workflow | `_smoke/workflow_api_test.py` | **55/55 checks PASS** (fresh DB, local) |
 | **Assignment-only access control (3 accounts × 14 scenarios)** | `_smoke/assignment_access_test.py` | **ALL CHECKS PASSED** (fresh DB, local) |
 | Admin↔Investigator UI workflow (16 checks) | `_smoke/workflow_ui_test.js` | **16/16 PASS · 0 unexpected HTTP errors** |
@@ -382,6 +383,7 @@ python check_live.py
 
 # API sweep + Playwright audits
 python sweep_api.py                 # add SWEEP_BASE=http://127.0.0.1:8005 for local
+python _smoke/live_assignments_check.py  # read-only live gate: /assignments + default-deny seed
 node _smoke/route_audit.js          # TARGET=http://127.0.0.1:9001 for local
 node _smoke/interact_audit.js       # defaults to LIVE — set TARGET=http://127.0.0.1:9001 for local (it mutates)
 node _smoke/mobile_audit.js
@@ -435,7 +437,7 @@ Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - [X] Final report upload (immutable versions) + investigator feedback + notifications
 - [X] Server-side, assignment-only per-case authorization (admin-granted `CaseAssignment` only) on every API — IDOR-proof, revocation immediate
 - [X] Admin-controlled **Case Assignment & Access Management** section: dynamic grant/revoke/re-assign/transfer of any case to any investigator + complete assignment history — no hardcoded assignments anywhere
-- [X] Automated QA: 17 API + 55 workflow API + 16 workflow UI + 3-account/14-scenario assignment security suite + 10 routes + 22 interactions + 5 mobile checks
+- [X] Automated QA: 17 API + 55 workflow API + 16 workflow UI + 3-account/14-scenario assignment security suite + 14 live Access Management checks + 10 routes + 22 interactions + 5 mobile checks
 - [X] Auto-seeding backend (demo data restores itself after every deploy)
 - [X] Netlify + Render deployment, GitHub-published source
 - [X] Final submission report (HTML + A4 PDF)

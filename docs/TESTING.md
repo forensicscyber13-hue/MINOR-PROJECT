@@ -116,6 +116,12 @@
       no released report (even if status is forced to `report_ready`),
       404 for another case's report, accepted only after the admin
       uploads/releases the report
+- `python _smoke/live_assignments_check.py` — the **read-only live gate**
+  (runs against production, never mutates): history admin-200 /
+  investigator-403 / anonymous-401, transfer reject-only probes
+  (400 same-investigator as JSON, 403/401 for non-admins), the seeded
+  demo case starts unassigned (investigator list excludes it, admin sees
+  zero holders), unassigned case/evidence/feedback → 403.
 
 ## Automated Testing
 No pytest suite is included in this delivery. To add:
