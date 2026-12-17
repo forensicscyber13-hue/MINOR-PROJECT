@@ -166,6 +166,33 @@ class CaseShareIn(BaseModel):
     user_id: int
 
 
+class CaseTransferIn(BaseModel):
+    """Administrator moves an existing access grant from one investigator
+    to another (revoke + grant in one atomic action)."""
+
+    case_id: int
+    from_user_id: int
+    to_user_id: int
+
+
+class AssignmentEventOut(BaseModel):
+    """One entry of the complete assignment history (admin-only)."""
+
+    id: int
+    case_id: int
+    case_number: str
+    investigator_id: int
+    investigator_username: str
+    admin_id: int
+    admin_username: str
+    action: str  # assigned | granted | revoked | transferred | modified
+    note: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 class CaseRespondIn(BaseModel):
     """Investigator's reply when the admin requested additional information."""
 

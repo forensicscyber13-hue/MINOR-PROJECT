@@ -220,7 +220,7 @@ set_text(P[25],
          "interaction flows passed, the 390 px mobile layout passed all "
          "5 checks, and the administrator-investigator case workflow "
          "passed 55 API checks, 16 browser checks, a three-account "
-         "ten-scenario assignment-access security suite and 5 dual-session "
+         "fourteen-scenario assignment-access security suite and 5 dual-session "
          "checks that keep both roles working in one browser. The results "
          "show that a single auditable workspace can "
          "cover verification, correlation and reconstruction without "
@@ -919,11 +919,11 @@ fig3_cap = last
 tests = [
     ["Suite", "Tool", "Scope", "Result"],
     ["API endpoint sweep", "sweep_api.py", "17 endpoints (auth, cases, evidence, verification, timeline, summary, audit)", "17/17 OK"],
-    ["Route audit", "route_audit.js", "9 routes, console and network monitoring", "9/9 clean"],
+    ["Route audit", "route_audit.js", "10 routes, console and network monitoring", "10/10 clean"],
     ["Interaction audit", "interact_audit.js", "22 full user journeys", "22/22 passed"],
     ["Mobile audit", "mobile_audit.js", "390 x 844 viewport, overflow, menu, viewer", "5/5 passed"],
     ["Case-workflow API", "workflow_api_test.py", "55 checks: submission, review, assignment, cross-role and unassigned-owner denials", "55/55 passed"],
-    ["Assignment-only access control", "assignment_access_test.py", "3 accounts (admin + investigators A/B) x 10 scenarios: no access until assigned, non-discovery, immediate revocation, tamper-proof, admin-only lifecycle", "all passed"],
+    ["Assignment-only access control", "assignment_access_test.py", "3 accounts (admin + investigators A/B) x 14 scenarios: no access until assigned, non-discovery, immediate revocation, tamper-proof, admin-only lifecycle, assignment history, access transfer, notification/search isolation, admin-released-report feedback", "all passed"],
     ["Case-workflow UI", "workflow_ui_test.js", "16 browser checks (2 investigators + 1 admin)", "16/16 passed"],
     ["Dual-session", "dual_session_test.js", "both roles signed in to one browser", "5/5 passed"],
     ["Data integrity", "check_live.py", "case-study documents on the live database", "10/10 present"],
@@ -1074,9 +1074,9 @@ fill(P[323],
      "a graph, replayed as a timeline with MITRE ATT&CK mapping, and "
      "summarised by a labelled server-side model, with every action in a "
      "custody log. The deployed system passed its full automated test "
-     "suite - 17 API endpoints, 9 routes, 22 interaction flows, 5 mobile "
+     "suite - 17 API endpoints, 10 routes, 22 interaction flows, 5 mobile "
      "checks, 55 API and 16 browser case-workflow checks, a "
-     "three-account ten-scenario assignment-access security suite and 5 "
+     "three-account fourteen-scenario assignment-access security suite and 5 "
      "dual-session checks - and restored its own data after each "
      "redeployment.")
 fill(P[326],

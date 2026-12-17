@@ -148,6 +148,14 @@ export const notificationsAPI = {
   markAllRead: () => api.post('/notifications/read-all'),
 }
 
+/* ---- Administrator: Case Assignment & Access Management ---- */
+export const assignmentsAPI = {
+  // Complete assignment history (grant/revoke/transfer/modify) — Admin-only
+  history: (params) => api.get('/assignments/history', { params }),
+  // Move an existing access grant between investigators (atomic)
+  transfer: (data) => api.post('/assignments/transfer', data),
+}
+
 /* ---- Administrator: account management ---- */
 export const adminUsersAPI = {
   list: () => api.get('/users/'),

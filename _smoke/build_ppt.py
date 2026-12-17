@@ -280,10 +280,10 @@ CONTENT = {
         "build; every action is attributable.",
     ],
     13: [  # 14. RESULTS & FINDINGS
-        "Live suites: 17/17 API, 9/9 routes, 22/22 interactions, 5/5 "
+        "Live suites: 17/17 API, 10/10 routes, 22/22 interactions, 5/5 "
         "mobile, 5/5 dual-session \u2014 all pass.",
         "Workflow suites: 55 API + 16 browser checks of submit \u2192 "
-        "review \u2192 assign, plus a 3-account \u00d7 10-scenario "
+        "review \u2192 assign, plus a 3-account \u00d7 14-scenario "
         "assignment-access security suite \u2014 all pass.",
         "Hash verification: 10/10 case-study documents match their "
         "recorded SHA-256; the seed restores data after each redeploy.",

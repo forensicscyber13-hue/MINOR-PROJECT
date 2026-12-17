@@ -18,7 +18,7 @@ from app.services import evidence_service
 from app.routers import (
     auth, cases, evidence, anti_trace, threat_replay,
     investigation, audit, auth_extended, users,
-    reports, feedback, notifications,
+    reports, feedback, notifications, assignments,
 )
 from app.deps import get_current_user, require_role
 from app.auth import get_password_hash
@@ -130,6 +130,7 @@ app.include_router(audit.router)
 app.include_router(reports.router)
 app.include_router(feedback.router)
 app.include_router(notifications.router)
+app.include_router(assignments.router)
 
 
 # Serve built frontend (single-origin deployment)
@@ -142,7 +143,7 @@ INDEX_HTML = os.path.join(FRONTEND_DIST, "index.html")
 
 API_PREFIXES = (
     "/auth/", "/users/", "/cases/", "/evidence/", "/anti-trace/",
-    "/threat-replay/", "/investigation/", "/audit/",
+    "/threat-replay/", "/investigation/", "/audit/", "/assignments",
     "/reports", "/feedback", "/notifications",
     "/docs", "/openapi.json", "/health", "/favicon.ico", "/assets",
 )
@@ -153,6 +154,7 @@ FRONTEND_ROUTES = {
     "/", "/login", "/dashboard", "/cases", "/evidence", "/anti-trace",
     "/threat-replay", "/evidence-fusion", "/investigation", "/audit",
     "/submit-case", "/submissions", "/reports", "/investigators",
+    "/access-management",
     "/feedback", "/notifications",
     "/reset-password", "/verify-email", "/settings", "/settings/profile",
     "/settings/api-keys", "/settings/preferences", "/settings/data-deletion",
@@ -400,22 +402,11 @@ def seed_case_studies():
             evidence_service.ingest_evidence(db, case.id, str(staged), admin.id)
         count = db.query(models.Evidence).filter(models.Evidence.case_id == case.id).count()
 
-        # Assignment-only access: the demo dataset is explicitly GRANTED to
-        # the seeded investigator (never implicitly visible). Recorded like
-        # any admin assignment: who granted it, when, status active.
-        demo_inv = (
-            db.query(models.User)
-            .filter(models.User.username == "investigator", models.User.is_active.is_(True))
-            .first()
-        )
-        if demo_inv:
-            db.add(models.CaseAssignment(
-                case_id=case.id, user_id=demo_inv.id, assigned_by=admin.id,
-                status="active", permissions="full",
-            ))
-            db.commit()
-            print(f"seed_case_studies: assigned {case.case_number} to investigator")
-        print(f"seed_case_studies: restored case {case.case_number} with {count} documents")
+        # NO predefined/hardcoded assignment: the demo dataset starts
+        # RESTRICTED like every other case — visible to the Administrator
+        # alone until an Administrator grants access dynamically from the
+        # Case Assignment & Access Management dashboard.
+        print(f"seed_case_studies: restored case {case.case_number} with {count} documents (unassigned — admin grants access explicitly)")
     except Exception:
         # Never take the API down over demo data — log and continue.
         print("seed_case_studies FAILED:\n" + traceback.format_exc())

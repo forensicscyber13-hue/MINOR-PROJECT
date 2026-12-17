@@ -117,6 +117,16 @@ def _revoke(db: Session, row: models.CaseAssignment, admin_id: int) -> None:
     row.revoked_by = admin_id
 
 
+def _event(db: Session, case_id: int, investigator_id: int, admin_id: int,
+           action: str, note: str | None = None) -> None:
+    """Append one row to the structured assignment history (staged only —
+    callers commit once so the event and the change are atomic)."""
+    db.add(models.AssignmentEvent(
+        case_id=case_id, investigator_id=investigator_id,
+        admin_id=admin_id, action=action, note=note,
+    ))
+
+
 def _tracking(case: models.Case, user: models.User) -> schemas.SubmissionTrackingOut:
     """Minimal tracking view of the caller's own submission (no case data)."""
     active = [a for a in (case.assignments or []) if a.status == "active"]
@@ -477,11 +487,13 @@ def assign_case(case_id: int, data: schemas.CaseAssignIn,
             row = _active_assignment(db, case.id, prev)
             if row:
                 _revoke(db, row, current_user.id)
+                _event(db, case.id, prev, current_user.id, "revoked",
+                       "assignment cleared")
             case.assigned_to = None
             _audit(db, current_user.id, "unassign_case", "case", case.id,
                    f"Revoked assignment of {case.case_number} (investigator #{prev})")
             notify_mod.notify(
-                db, [prev], case.id, "share",
+                db, [prev], case.id, "revocation",
                 f"Your assignment to case {case.case_number} was revoked by the Administrator.",
             )
     else:
@@ -490,19 +502,26 @@ def assign_case(case_id: int, data: schemas.CaseAssignIn,
             raise HTTPException(status_code=404, detail="Investigator not found")
         if target.role != "investigator":
             raise HTTPException(status_code=400, detail="Cases can only be assigned to investigators")
-        if case.assigned_to and case.assigned_to != target.id:
+        prev_id = case.assigned_to
+        already_primary = prev_id == target.id
+        if prev_id and prev_id != target.id:
             # Re-assignment: the previous primary loses access at once.
-            prev_row = _active_assignment(db, case.id, case.assigned_to)
+            prev_row = _active_assignment(db, case.id, prev_id)
             if prev_row:
                 _revoke(db, prev_row, current_user.id)
+                _event(db, case.id, prev_id, current_user.id, "revoked",
+                       f"reassigned to {target.username}")
             _audit(db, current_user.id, "unassign_case", "case", case.id,
-                   f"Reassigned {case.case_number}: revoked investigator #{case.assigned_to}")
+                   f"Reassigned {case.case_number}: revoked investigator #{prev_id}")
             notify_mod.notify(
-                db, [case.assigned_to], case.id, "share",
+                db, [prev_id], case.id, "revocation",
                 f"Your assignment to case {case.case_number} was revoked (reassigned).",
             )
         _grant(db, case, target.id, current_user.id)
         case.assigned_to = target.id
+        _event(db, case.id, target.id, current_user.id,
+               "modified" if already_primary else "assigned",
+               "assignment renewed" if already_primary else "primary assignment granted")
         _audit(db, current_user.id, "assign_case", "case", case.id,
                f"Assigned {target.username} to {case.case_number}")
         notify_mod.notify(
@@ -541,6 +560,8 @@ def share_case(case_id: int, data: schemas.CaseShareIn,
         raise HTTPException(status_code=409, detail="Access is already shared with that investigator")
 
     _grant(db, case, target.id, current_user.id)
+    _event(db, case.id, target.id, current_user.id, "granted",
+           "access shared by Administrator")
     _audit(db, current_user.id, "share_case", "case", case.id,
            f"Shared {case.case_number} with {target.username}")
     notify_mod.notify(
@@ -567,12 +588,13 @@ def unshare_case(case_id: int, user_id: int,
     if not row:
         raise HTTPException(status_code=404, detail="No such access grant")
     _revoke(db, row, current_user.id)
+    _event(db, case.id, user_id, current_user.id, "revoked", "access revoked")
     if case.assigned_to == user_id:
         case.assigned_to = None
     _audit(db, current_user.id, "unshare_case", "case", case.id,
            f"Revoked access to {case.case_number} for user #{user_id}")
     notify_mod.notify(
-        db, [user_id], case.id, "share",
+        db, [user_id], case.id, "revocation",
         f"Your access to case {case.case_number} was revoked by the Administrator.",
     )
     db.commit()

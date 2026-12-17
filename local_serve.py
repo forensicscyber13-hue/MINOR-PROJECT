@@ -17,7 +17,7 @@ PORT = 9001
 API_PREFIXES = (
     "/auth", "/users", "/cases", "/evidence", "/anti-trace",
     "/threat-replay", "/investigation", "/audit", "/health",
-    "/reports", "/feedback", "/notifications",
+    "/reports", "/feedback", "/notifications", "/assignments",
 )
 # Prefixes that are never SPA routes -> always proxied.
 ALWAYS_API = {"auth", "users", "health"}

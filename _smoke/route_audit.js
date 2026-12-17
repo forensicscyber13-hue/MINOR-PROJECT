@@ -7,6 +7,7 @@ const BASE = process.env.TARGET || 'https://minor-project-8i9f.netlify.app';
 const ROUTES = [
   '/dashboard', '/cases', '/evidence', '/anti-trace', '/threat-replay',
   '/evidence-fusion', '/investigation', '/audit', '/settings',
+  '/access-management',
 ];
 
 (async () => {

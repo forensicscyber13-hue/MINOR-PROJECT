@@ -62,7 +62,7 @@
 <h2>1. Final Verification Results (live production environment)</h2>
 <div class="kpi">
   <div><span class="n">17/17</span><span class="l">API endpoints</span></div>
-  <div><span class="n">9/9</span><span class="l">Routes clean</span></div>
+  <div><span class="n">10/10</span><span class="l">Routes clean</span></div>
   <div><span class="n">22/22</span><span class="l">Interaction flows</span></div>
   <div><span class="n">5/5</span><span class="l">Mobile checks (390px)</span></div>
   <div><span class="n">10/10</span><span class="l">Case studies</span></div>
@@ -71,7 +71,7 @@
 <table>
   <tr><th style="width:24%">Suite</th><th style="width:34%">Tool</th><th>Result</th></tr>
   <tr class="pass"><td>API endpoint sweep</td><td><code>sweep_api.py</code></td><td class="ok">17/17 endpoints OK — health, auth/me, users, preferences, API keys, cases, evidence, content, correlations, anti-trace verify (single + all), threat-replay timeline + MITRE, investigation summary, audit</td></tr>
-  <tr class="pass"><td>Route audit</td><td><code>_smoke/route_audit.js</code></td><td class="ok">9/9 routes CLEAN — 0 console errors, 0 failed requests (dashboard, cases, evidence, anti-trace, threat-replay, evidence-fusion, investigation, audit, settings)</td></tr>
+  <tr class="pass"><td>Route audit</td><td><code>_smoke/route_audit.js</code></td><td class="ok">10/10 routes CLEAN — 0 console errors, 0 failed requests (dashboard, cases, evidence, anti-trace, threat-replay, evidence-fusion, investigation, audit, settings, access-management)</td></tr>
   <tr class="pass"><td>Interaction audit</td><td><code>_smoke/interact_audit.js</code></td><td class="ok">22/22 flows PASS, 0 console errors — full user journeys (see table below)</td></tr>
   <tr class="pass"><td>Mobile audit (390×844)</td><td><code>_smoke/mobile_audit.js</code></td><td class="ok">5/5 PASS — no horizontal overflow, hamburger menu, drawer navigation, document viewer, public pages</td></tr>
   <tr class="pass"><td>Case-study data integrity</td><td><code>check_live.py</code></td><td class="ok">10/10 documents live, 13 sections each, findings + relationship graph present</td></tr>
@@ -151,6 +151,7 @@
   <li>No binary execution during metadata extraction — filesystem-level only.</li>
   <li>No secrets in the frontend bundle (verified by automated scan: 0 credential/secret hits).</li>
   <li>No credentials published anywhere in UI, README or docs; accounts are created through registration or the server-side seed.</li>
+  <li>Case access is granted only by an explicit Administrator assignment — dynamic grant / revoke / re-assign / transfer from the Access Management dashboard, with a complete assignment history; no hardcoded assignments, and revocation blocks every path immediately.</li>
   <li>AI-generated conclusions presented separately from verified forensic findings.</li>
 </ul>
 
@@ -160,7 +161,7 @@
   <li><b>Offline:</b> <code>test_documents.py</code> parses all 10 DOCX case studies (13 sections, findings, graph) — 10/10.</li>
   <li><b>Local API:</b> <code>test_api.py</code> round-trips auth, cases, evidence, content.</li>
   <li><b>Live API:</b> <code>sweep_api.py</code> exercises 17 endpoints against production — 17/17.</li>
-  <li><b>Live UI:</b> Playwright suites — routes (9/9 clean), interactions (22/22), mobile 390 px (5/5); zero console errors.</li>
+  <li><b>Live UI:</b> Playwright suites — routes (10/10 clean), interactions (22/22), mobile 390 px (5/5); zero console errors.</li>
   <li><b>Data:</b> <code>check_live.py</code> verifies 10/10 documents remain live after every deploy (auto-seed).</li>
   <li><b>Secrets:</b> bundle + repo scan for credentials/API keys — clean.</li>
 </ul>

@@ -219,6 +219,35 @@ class CaseAssignment(Base):
     revoker = relationship("User", foreign_keys=[revoked_by])
 
 
+class AssignmentEvent(Base):
+    """Structured history of every Administrator permission action.
+
+    One append-only row per action: WHICH Administrator did WHAT to WHICH
+    investigator's access on WHICH case, and when. Actions: `assigned`
+    (case assigned), `granted` (access granted via share), `revoked`
+    (access revoked), `transferred` (case moved between investigators),
+    `modified` (existing grant renewed/confirmed). Rows are never updated
+    or deleted — this is the complete assignment history the Administrator
+    reviews, independent of the (also preserved) audit log."""
+
+    __tablename__ = "assignment_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    case_id = Column(Integer, ForeignKey("cases.id"), nullable=False, index=True)
+    # Investigator whose access was affected by the action
+    investigator_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    # Administrator who performed the action
+    admin_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    # assigned | granted | revoked | transferred | modified
+    action = Column(String(30), nullable=False, index=True)
+    note = Column(String(500), nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+
+    case = relationship("Case")
+    investigator = relationship("User", foreign_keys=[investigator_id])
+    admin = relationship("User", foreign_keys=[admin_id])
+
+
 class InvestigationReport(Base):
     """Final analysed report uploaded by the Administrator.
 

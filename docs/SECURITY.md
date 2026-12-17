@@ -21,6 +21,10 @@
   `active`/`revoked`, `permissions`). Submitting a case grants **zero**
   access: it is visible to admins only until the admin accepts and assigns
   it to a chosen investigator.
+- **No hardcoded or predefined assignments exist anywhere.** The seed
+  creates accounts and a demo case **without** assigning it — every grant
+  is made dynamically from the dashboard, and a fresh deployment starts
+  with every case restricted to the Administrator alone.
 - `ensure_case_access()` / `can_access_case()` (in `deps.py`) re-check
   authentication → role → active assignment for **that exact user and
   case** on every case, evidence, report, feedback, notification, download
@@ -33,18 +37,28 @@
   exists.
 - **Revocation is immediate:** revoking flips the assignment row to
   `revoked` (rows are never deleted), closing list/detail/evidence/
-  report/feedback access at once while audit logs, feedback and past
-  notifications are preserved; the revocation itself is written to the
-  audit trail and notified to the investigator.
+  report/feedback access at once while audit logs and feedback are
+  preserved; the revocation itself is written to the audit trail and
+  notified to the investigator. The investigator's notification list is
+  **re-filtered by current access**: case notifications for a revoked
+  case disappear immediately (only the revocation notice itself, and
+  updates on their own submissions, survive).
 - Report visibility additionally requires **admin release**: reports are
   only served to assigned investigators when uploaded by an admin;
-  investigators can never upload/release a report.
-- Only an authenticated admin may create, modify, revoke or approve
-  assignments (`/assign`, `/share`, `DELETE /share/{id}`, `/review`,
-  `/status`, `PATCH /cases/{id}`) — investigators and anonymous callers
-  get `403`/`401`.
+  investigators can never upload/release a report, and feedback is only
+  accepted against an Administrator-released report.
+- Only an authenticated admin may create, modify, revoke, **transfer** or
+  approve assignments (`/assign`, `/share`, `DELETE /share/{id}`,
+  `/assignments/transfer`, `/review`, `/status`, `PATCH /cases/{id}`,
+  `/assignments/history`) — investigators and anonymous callers get
+  `403`/`401`.
+- **Complete assignment history:** every permission action (assigned,
+  granted, revoked, transferred, modified) is appended to the
+  `assignment_events` table with the Administrator ID, investigator ID,
+  case ID, action and timestamp (plus matching `audit_logs` rows), and
+  surfaced to the admin at `/access-management`.
 - Proven by `_smoke/assignment_access_test.py`: 3 accounts (admin,
-  investigator A, investigator B) × 10 required scenarios, all passing.
+  investigator A, investigator B) × 14 required scenarios, all passing.
 
 ## Secrets Management
 - `SECRET_KEY`, `GEMINI_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` are backend-only, loaded from `.env`.

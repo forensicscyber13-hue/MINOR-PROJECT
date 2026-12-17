@@ -47,7 +47,7 @@ EvidenceFusion AI is a modular, full-stack digital forensics platform. The backe
 - JWT (HS256) stateless authentication
 - Role-Based Access Control (RBAC): `admin`, `investigator`
 - Per-case authorization: `ensure_case_access()` / `can_access_case()` in `deps.py` — **assignment-only**: an investigator passes only with an active `CaseAssignment` for that exact user and case (admin always passes; owner auto-access removed), re-checked on every case/evidence/report/feedback/notification API and file download; 403 is generic, 404 for missing ids (IDOR-proof)
-- Workflow routers: `cases` (submit → review → respond → status → assign → share → `/submissions/mine` tracking view), `reports`, `feedback`, `notifications`, `users` (admin management); engines, AI summary, correlation and `/audit/` are admin-only
+- Workflow routers: `cases` (submit → review → respond → status → assign → share → `/submissions/mine` tracking view), `assignments` (Admin-only `/assignments/history` + `/assignments/transfer` — the complete assignment history and atomic access transfer), `reports`, `feedback`, `notifications` (re-filtered by current access after revocation), `users` (admin management); engines, AI summary, correlation and `/audit/` are admin-only
 - CORS middleware
 
 ### 3. Service Layer (Forensic Engines)
@@ -61,12 +61,15 @@ Each engine is an independent service with well-defined functions:
 ### 4. Data Layer
 - SQLAlchemy ORM + SQLite (local development)
 - Models: `User`, `Case`, `Evidence`, `AuditLog`, `Event`, `Correlation`,
-  `CaseAssignment`, `InvestigationReport`, `InvestigatorFeedback`,
-  `CaseNotification`
+  `CaseAssignment`, `AssignmentEvent`, `InvestigationReport`,
+  `InvestigatorFeedback`, `CaseNotification`
 - The `Case` entity doubles as the submission record (`submission_ref`,
   review/response fields) — submission metadata and case metadata share one row
   so status transitions are atomic; assignment grants (case + investigator +
   assigned-by admin + timestamp + active/revoked status + permissions),
+  the append-only assignment history (`AssignmentEvent`: case +
+  investigator + admin + action `assigned|granted|revoked|transferred|
+  modified` + timestamp + note),
   report versions,
   feedback and notifications are separate tables with foreign keys to
   `Case` / `User`

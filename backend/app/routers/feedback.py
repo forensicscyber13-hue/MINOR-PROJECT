@@ -73,6 +73,14 @@ def submit_feedback(
         ).first()
         if not rep:
             raise HTTPException(status_code=404, detail="Report not found for this case")
+        # Feedback only on a report the Administrator actually released
+        # (uploaded by an admin) — never on an unverified/unreleased file.
+        if not rep.uploader or rep.uploader.role != "admin":
+            raise HTTPException(
+                status_code=403,
+                detail="Feedback is only accepted on reports released by the Administrator",
+            )
+        report_id = rep.id
     else:
         latest = (
             db.query(models.InvestigationReport)
@@ -80,7 +88,12 @@ def submit_feedback(
             .order_by(models.InvestigationReport.version.desc())
             .first()
         )
-        report_id = latest.id if latest else None
+        if not latest or not latest.uploader or latest.uploader.role != "admin":
+            raise HTTPException(
+                status_code=409,
+                detail="No Administrator-released report is available for feedback",
+            )
+        report_id = latest.id
 
     fb = models.InvestigatorFeedback(
         case_id=case.id,

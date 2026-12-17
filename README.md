@@ -45,6 +45,7 @@ EvidenceFusion AI addresses this by combining ingestion, verification, correlati
 | Chain of Custody | Immutable audit log of every action (who, what, when, which resource). |
 | Admin ↔ Investigator Workflow | Investigators submit cases (unique `SUB-…` reference) → admin accepts/rejects/requests info with a unique case number → examination → final report → feedback → closure across a 10-status lifecycle. |
 | Final Reports & Feedback | Admin uploads immutable report versions; investigators track status, download reports and file feedback (stored separately — evidence and reports are never edited). |
+| Case Assignment & Access Management | Admin-only dashboard to grant, revoke, re-assign and transfer access between investigators and review the complete assignment history — every case starts restricted; no hardcoded assignments. |
 | Role-Side Notifications | Assignment, review, report and feedback events push in-app notifications to the right users. |
 | Full Auth Lifecycle | Register, login/logout, password reset, email verification, delete account, data-deletion request. |
 | API Keys | Hashed, expiring programmatic credentials with full create/delete lifecycle. |
@@ -137,7 +138,9 @@ The platform follows an ingest-once, verify-always architecture with three integ
 - **Admin-only surface**: all cases, review queue, engines (EvidenceFusion,
   AntiTrace, ThreatReplay), AI summaries, audit log, report upload/release,
   investigator
-  management, assignment/revocation, feedback responses.
+  management, **Case Assignment & Access Management** (grant / revoke /
+  re-assign / transfer + complete assignment history at
+  `/access-management`), feedback responses.
 - **Investigator surface**: submit case + track my submissions (status and
   review dialogue only), assigned cases, evidence on
   assigned cases, download admin-released reports, feedback + history, notifications.
@@ -226,6 +229,7 @@ MINOR_PROJECT/
 │       │                       # ensure_case_access (per-case authorization)
 │       ├── notify.py           # in-app notification helper
 │       ├── routers/            # auth, cases (submit/review/assign/share),
+│       │                       # assignments (history + transfer, admin),
 │       │                       # evidence, anti-trace, threat-replay,
 │       │                       # investigation, audit, reports, feedback,
 │       │                       # notifications, users
@@ -241,7 +245,8 @@ MINOR_PROJECT/
 │       ├── components/         # DocumentViewer, CookieConsent, ...
 │       ├── pages/              # Login, Dashboard, Cases, SubmitCase,
 │       │                       # Submissions, Evidence, Reports,
-│       │                       # Investigators, Feedback, Notifications, ...
+│       │                       # Investigators, AccessManagement,
+│       │                       # Feedback, Notifications, ...
 │       ├── utils/errors.js     # Shared API error formatter
 │       └── index.css           # 4 CSS-variable themes
 │
@@ -319,10 +324,10 @@ Every check below runs against the **live production deployment**.
 | Local API round-trip | `test_api.py` | auth, cases, evidence, content — pass |
 | Live API endpoint sweep | `sweep_api.py` | **17/17 endpoints OK** (local + live) |
 | Admin↔Investigator API workflow | `_smoke/workflow_api_test.py` | **55/55 checks PASS** (fresh DB, local) |
-| **Assignment-only access control (3 accounts × 10 scenarios)** | `_smoke/assignment_access_test.py` | **ALL CHECKS PASSED** (fresh DB, local) |
+| **Assignment-only access control (3 accounts × 14 scenarios)** | `_smoke/assignment_access_test.py` | **ALL CHECKS PASSED** (fresh DB, local) |
 | Admin↔Investigator UI workflow (16 checks) | `_smoke/workflow_ui_test.js` | **16/16 PASS · 0 unexpected HTTP errors** |
 | Dual-role session, same browser (2 tabs) | `_smoke/dual_session_test.js` | **5/5 PASS · both roles usable simultaneously** |
-| Route audit (console/network) | `_smoke/route_audit.js` | **9/9 routes clean · 0 console errors** |
+| Route audit (console/network) | `_smoke/route_audit.js` | **10/10 routes clean · 0 console errors** |
 | Interaction audit (full journeys) | `_smoke/interact_audit.js` | **22/22 flows PASS · 0 console errors** |
 | Mobile audit 390×844 | `_smoke/mobile_audit.js` | **5/5 PASS · 0 console errors** |
 | Live data integrity | `check_live.py` | **10/10 documents live** |
@@ -344,13 +349,20 @@ mark-all-read, and all 10 lifecycle statuses on both dashboards.
 
 The mandatory `assignment_access_test.py` proves the core security
 requirement with **three accounts (admin, investigator A, investigator B)
-and ten scenarios**: submission grants no access until the admin assigns;
+and fourteen scenarios**: submission grants no access until the admin assigns;
 the assignee accesses; a second investigator can neither reach nor discover
 the case via list/search/direct API; cross-access and unassigned
 report/evidence access always 403; revocation blocks every path
 immediately (while audit + feedback survive); tampered ids/URLs,
-self-grants and privilege endpoints never bypass; and the admin retains
-full access.
+self-grants and privilege endpoints never bypass; the admin retains
+full access; the complete assignment history records every
+grant/revoke/transfer/modify with admin + investigator + case ids;
+access transfers between investigators atomically (loser blocked at
+once, validations 400/404/409); the seeded demo case starts
+**unassigned** (no hardcoded grants anywhere); revoked cases vanish
+from the investigator's notifications immediately; search parameters
+never widen results; and feedback is only accepted against an
+Administrator-released report.
 
 The 5-check dual-session test proves the two roles work **at the same time in
 one browser**: Administrator in tab A, logout + Investigator login in tab B of
@@ -376,7 +388,7 @@ node _smoke/mobile_audit.js
 
 # Two-role workflow tests (local only — they mutate data)
 python _smoke/workflow_api_test.py        # needs uvicorn on :8005, fresh DB
-python _smoke/assignment_access_test.py   # 3 accounts × 10 security scenarios (same stack)
+python _smoke/assignment_access_test.py   # 3 accounts × 14 security scenarios (same stack)
 node _smoke/workflow_ui_test.js           # needs local_serve.py on :9001 + backend
 node _smoke/dual_session_test.js          # admin + investigator tabs in ONE browser
 ```
@@ -422,7 +434,8 @@ Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - [X] Submission review queue with unique case numbers + 10-status lifecycle
 - [X] Final report upload (immutable versions) + investigator feedback + notifications
 - [X] Server-side, assignment-only per-case authorization (admin-granted `CaseAssignment` only) on every API — IDOR-proof, revocation immediate
-- [X] Automated QA: 17 API + 55 workflow API + 16 workflow UI + 3-account/10-scenario assignment security suite + 9 routes + 22 interactions + 5 mobile checks
+- [X] Admin-controlled **Case Assignment & Access Management** section: dynamic grant/revoke/re-assign/transfer of any case to any investigator + complete assignment history — no hardcoded assignments anywhere
+- [X] Automated QA: 17 API + 55 workflow API + 16 workflow UI + 3-account/14-scenario assignment security suite + 10 routes + 22 interactions + 5 mobile checks
 - [X] Auto-seeding backend (demo data restores itself after every deploy)
 - [X] Netlify + Render deployment, GitHub-published source
 - [X] Final submission report (HTML + A4 PDF)

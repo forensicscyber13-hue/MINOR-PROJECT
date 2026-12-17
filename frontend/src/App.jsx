@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { LogOut, User, LayoutDashboard, File, FileText, ClipboardList, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin, Inbox, FileCheck2, Users, MessageSquareText, Bell, FilePlus2 } from 'lucide-react'
+import { LogOut, User, LayoutDashboard, File, FileText, ClipboardList, ShieldAlert, Activity, Network, BarChart3, Settings, EyeOff, Eye, Loader2, Menu, X, Mail, Phone, MapPin, Inbox, FileCheck2, Users, MessageSquareText, Bell, FilePlus2, KeyRound } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import { AuthProvider } from './context/AuthContext'
 import { getToken, getUserJson } from './utils/session'
@@ -29,6 +29,7 @@ const SubmitCase = lazy(() => import('./pages/SubmitCase'))
 const Submissions = lazy(() => import('./pages/Submissions'))
 const Reports = lazy(() => import('./pages/Reports'))
 const Investigators = lazy(() => import('./pages/Investigators'))
+const AccessManagement = lazy(() => import('./pages/AccessManagement'))
 const Feedback = lazy(() => import('./pages/Feedback'))
 const Notifications = lazy(() => import('./pages/Notifications'))
 const Onboarding = lazy(() => import('./pages/Onboarding'))
@@ -138,6 +139,7 @@ const Sidebar = ({ open, onClose }) => {
         { to: '/investigation', icon: BarChart3, label: 'Investigation' },
         { to: '/reports', icon: FileCheck2, label: 'Reports' },
         { to: '/investigators', icon: Users, label: 'Investigators' },
+        { to: '/access-management', icon: KeyRound, label: 'Access Management' },
         { to: '/feedback', icon: MessageSquareText, label: 'Feedback' },
         { to: '/audit', icon: ClipboardList, label: 'Audit Log' },
         { to: '/settings', icon: Settings, label: 'Settings' },
@@ -270,6 +272,7 @@ const TopBar = ({ onToggleSidebar, sidebarOpen }) => {
     '/submissions': 'New Case Submissions',
     '/reports': 'Reports',
     '/investigators': 'Investigator Management',
+    '/access-management': 'Case Assignment & Access Management',
     '/feedback': 'Feedback',
     '/notifications': 'Notifications',
   }
@@ -385,6 +388,9 @@ export default function App() {
                 <Route path="/audit" element={<RequireRole roles={['admin']}><Audit /></RequireRole>} />
                 <Route path="/submissions" element={<RequireRole roles={['admin']}><Submissions /></RequireRole>} />
                 <Route path="/investigators" element={<RequireRole roles={['admin']}><Investigators /></RequireRole>} />
+                {/* Admin-only: the ONE place case permissions are granted,
+                    revoked, transferred and audited (API enforces the same). */}
+                <Route path="/access-management" element={<RequireRole roles={['admin']}><AccessManagement /></RequireRole>} />
                 {/* Workflow pages shared by both roles (content is scoped
                     server-side to what the caller may see). */}
                 <Route path="/submit-case" element={<RequireRole roles={['investigator']}><SubmitCase /></RequireRole>} />

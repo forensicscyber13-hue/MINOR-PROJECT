@@ -1,4 +1,4 @@
-"""Strict admin-controlled case access — 3 accounts, 10 security scenarios.
+"""Strict admin-controlled case access — 3 accounts, 14 security scenarios.
 
 Model under test
 ----------------
@@ -6,7 +6,10 @@ An Investigator gains access to a case ONLY through an explicit,
 Administrator-created assignment record (case, investigator, assigned-by
 admin, timestamp, active status, permissions). Submitting a case grants
 zero access; revocation blocks every path immediately; ids are never
-authorization tokens (IDOR-proof, server-enforced).
+authorization tokens (IDOR-proof, server-enforced). The assignment
+history records every grant/revoke/transfer/modify with admin +
+investigator + case ids; only the Administrator can grant, revoke or
+transfer; feedback requires an Administrator-released report.
 
 Accounts: admin (seeded) + investigator A (sec_a) + investigator B (sec_b),
 both registered by this test. Run against a FRESH local stack only:
@@ -504,10 +507,198 @@ check("audit trail holds assign + revoke records",
       sorted(set(actions)))
 
 # ---------------------------------------------------------------------------
+# Scenario 11 — complete assignment history (Admin-only, structured)
+# ---------------------------------------------------------------------------
+
+print("\n--- scenario 11: complete assignment history ---")
+r = get("/auth/me", admin)
+admin_id = r.json().get("id") if r.status_code == 200 else None
+check("admin id resolved", admin_id is not None)
+
+r = get("/assignments/history", admin)
+check("admin reads the assignment history", r.status_code == 200 and isinstance(r.json(), list),
+      r.status_code)
+hist = r.json() if r.status_code == 200 else []
+check("history rows carry case/investigator/admin ids + timestamp",
+      all(all(k in e for k in ("case_id", "investigator_id", "admin_id", "action", "created_at"))
+          for e in hist) and len(hist) >= 3, len(hist))
+ev = [e for e in hist if e["case_id"] == cid_a]
+check("history records the original grant (assigned)",
+      any(e["action"] == "assigned" and e["investigator_id"] == id_a and e["admin_id"] == admin_id
+          for e in ev))
+check("history records the revocation (revoked)",
+      any(e["action"] == "revoked" and e["investigator_id"] == id_a for e in ev))
+# Re-running the assignment while A is still primary = a modification
+r = assign(cid_a, id_a)
+check("re-assign of the current primary succeeds", r.status_code == 200, r.status_code)
+hist = get("/assignments/history", admin).json()
+check("history records the renewal (modified)",
+      any(e["case_id"] == cid_a and e["action"] == "modified" and e["investigator_id"] == id_a
+          for e in hist))
+
+r = get(f"/assignments/history?case_id={cid_a}", admin)
+check("history filters by case", r.status_code == 200 and len(r.json()) > 0
+      and all(e["case_id"] == cid_a for e in r.json()), r.status_code)
+r = get(f"/assignments/history?investigator_id={id_b}", admin)
+check("history filters by investigator", r.status_code == 200
+      and all(e["investigator_id"] == id_b for e in r.json()), r.status_code)
+r = get("/assignments/history", invA)
+check("investigator A cannot read the history", r.status_code == 403, r.status_code)
+r = get("/assignments/history", invB)
+check("investigator B cannot read the history", r.status_code == 403, r.status_code)
+r = requests.get(f"{BASE}/assignments/history", timeout=15)
+check("anonymous history request rejected", r.status_code in (401, 403), r.status_code)
+
+# ---------------------------------------------------------------------------
+# Scenario 12 — transfer case access between investigators (atomic)
+# ---------------------------------------------------------------------------
+
+print("\n--- scenario 12: transfer access between investigators ---")
+r = post("/assignments/transfer", admin,
+         json_body={"case_id": cid_b, "from_user_id": id_b, "to_user_id": id_a})
+check("admin transfers cid_b from B to A",
+      r.status_code == 200 and r.json().get("assigned_to") == id_a,
+      f"{r.status_code} {r.text[:150]}")
+check("B loses the case immediately", not any(c["id"] == cid_b for c in case_list(invB)))
+r = get(f"/cases/{cid_b}", invB)
+check("B case GET 403 right after transfer", r.status_code == 403, r.status_code)
+r = get(f"/evidence/{cid_b}", invB)
+check("B evidence 403 right after transfer", r.status_code == 403, r.status_code)
+check("A gains the case", any(c["id"] == cid_b for c in case_list(invA)))
+r = get(f"/cases/{cid_b}", invA)
+check("A case GET 200 after transfer", r.status_code == 200, r.status_code)
+
+hist = get("/assignments/history", admin).json()
+check("history records 'transferred' for the gaining investigator",
+      any(e["action"] == "transferred" and e["case_id"] == cid_b
+          and e["investigator_id"] == id_a and e["admin_id"] == admin_id for e in hist))
+check("history records 'revoked' for the losing investigator",
+      any(e["action"] == "revoked" and e["case_id"] == cid_b
+          and e["investigator_id"] == id_b and "transferred" in (e.get("note") or "")
+          for e in hist))
+r = get("/audit/", admin)
+check("audit log records transfer_case",
+      r.status_code == 200 and any(a.get("action") == "transfer_case" for a in r.json()))
+r = get("/notifications/", invB)
+notes = r.json() if r.status_code == 200 else []
+check("losing investigator notified (revocation kind)",
+      any(n.get("case_id") == cid_b and n.get("kind") == "revocation" for n in notes),
+      [n.get("message") for n in notes][:3])
+r = get("/notifications/", invA)
+notes = r.json() if r.status_code == 200 else []
+check("gaining investigator notified of access",
+      any(n.get("case_id") == cid_b and "granted" in (n.get("message") or "").lower()
+          for n in notes),
+      [n.get("message") for n in notes][:3])
+
+# Transfer validations
+r = post("/assignments/transfer", admin,
+         json_body={"case_id": cid_b, "from_user_id": id_a, "to_user_id": id_a})
+check("transfer to the same investigator rejected 400", r.status_code == 400, r.status_code)
+r = post("/assignments/transfer", admin,
+         json_body={"case_id": cid_b, "from_user_id": id_b, "to_user_id": id_a})
+check("transfer from a non-holder rejected 404", r.status_code == 404, r.status_code)
+r = post("/assignments/transfer", admin,
+         json_body={"case_id": cid_c, "from_user_id": id_a, "to_user_id": id_b})
+check("transfer on an unassigned case rejected 404", r.status_code == 404, r.status_code)
+# 409: B holds a share of cid_a, A is already the primary there
+r = post(f"/cases/{cid_a}/share", admin, json_body={"user_id": id_b})
+check("admin shares cid_a with B (granted event)", r.status_code == 200, r.status_code)
+r = post("/assignments/transfer", admin,
+         json_body={"case_id": cid_a, "from_user_id": id_b, "to_user_id": id_a})
+check("transfer to an investigator who already has access rejected 409",
+      r.status_code == 409, r.status_code)
+# ONLY the Administrator can transfer
+r = post("/assignments/transfer", invA,
+         json_body={"case_id": cid_a, "from_user_id": id_a, "to_user_id": id_b})
+check("investigator A cannot transfer", r.status_code == 403, r.status_code)
+r = post("/assignments/transfer", invB,
+         json_body={"case_id": cid_b, "from_user_id": id_a, "to_user_id": id_b})
+check("investigator B cannot transfer", r.status_code == 403, r.status_code)
+r = requests.post(f"{BASE}/assignments/transfer",
+                  json={"case_id": cid_a, "from_user_id": id_a, "to_user_id": id_b}, timeout=15)
+check("anonymous transfer rejected", r.status_code in (401, 403), r.status_code)
+# cleanup: B must not keep the cid_a share from the 409 test
+r = requests.delete(f"{BASE}/cases/{cid_a}/share/{id_b}", headers=admin, timeout=15)
+check("cleanup: B's cid_a share revoked", r.status_code == 200, r.status_code)
+r = get(f"/cases/{cid_a}", invB)
+check("B denied cid_a after cleanup", r.status_code == 403, r.status_code)
+
+# ---------------------------------------------------------------------------
+# Scenario 13 — no hardcoded assignments; notifications + search stay scoped
+# ---------------------------------------------------------------------------
+
+print("\n--- scenario 13: default-deny seeding, notification and search isolation ---")
+inv_seed = login("investigator", "Investigator@123")
+check("seeded investigator login", bool(inv_seed))
+if inv_seed:
+    r = get("/cases/", inv_seed)
+    seed_list = r.json() if r.status_code == 200 else []
+    check("seeded demo case starts RESTRICTED (never auto-assigned)",
+          not any((c.get("case_number") or "") == "FC-LIVE-20261208" for c in seed_list),
+          len(seed_list))
+r = get("/cases/", admin)
+demo = next((c for c in r.json() if c.get("case_number") == "FC-LIVE-20261208"), None)
+check("admin sees the demo case with zero access holders",
+      demo is not None and not demo.get("assigned_to") and not demo.get("shared_with_ids"),
+      demo and (demo.get("assigned_to"), demo.get("shared_with_ids")))
+
+# Notification re-filtering: a non-owner's grant notice must vanish on revocation
+r = post(f"/cases/{cid_c}/share", admin, json_body={"user_id": id_a})
+check("admin shares cid_c with A", r.status_code == 200, r.status_code)
+r = get("/notifications/", invA)
+notes = r.json() if r.status_code == 200 else []
+check("A sees the grant notice while assigned",
+      any(n.get("case_id") == cid_c and n.get("kind") == "share" for n in notes))
+r = requests.delete(f"{BASE}/cases/{cid_c}/share/{id_a}", headers=admin, timeout=15)
+check("admin revokes A's share on cid_c", r.status_code == 200, r.status_code)
+r = get("/notifications/", invA)
+notes = r.json() if r.status_code == 200 else []
+check("grant notice disappears after revocation",
+      not any(n.get("case_id") == cid_c and n.get("kind") == "share" for n in notes),
+      [n.get("message") for n in notes][:3])
+check("revocation notice survives for A",
+      any(n.get("case_id") == cid_c and n.get("kind") == "revocation" for n in notes))
+
+# Search parameters never widen access — results stay server-authorized only
+r = get(f"/cases/?q={TITLE_A}", invB)
+check("B search param returns zero foreign cases",
+      r.status_code == 200 and r.json() == [], f"{r.status_code} {r.text[:120]}")
+r = get(f"/cases/?q=SECRET&search=FC-SEC&title={TITLE_A}", invA)
+a_ids = [c["id"] for c in r.json()] if r.status_code == 200 else None
+check("A search param returns only A's authorized cases",
+      a_ids is not None and set(a_ids).issubset({cid_a, cid_b}) and cid_c not in a_ids,
+      a_ids)
+
+# ---------------------------------------------------------------------------
+# Scenario 14 — feedback requires an Administrator-released report
+# ---------------------------------------------------------------------------
+
+print("\n--- scenario 14: feedback gated on an admin-released report ---")
+r = post(f"/cases/{cid_b}/status", admin, json_body={"status": "report_ready"})
+check("admin forces report_ready on a reportless case", r.status_code == 200, r.status_code)
+r = post(f"/cases/{cid_b}/feedback", invA,
+         json_body={"category": "Other", "description": "x"})
+check("feedback with no released report rejected 409", r.status_code == 409, r.status_code)
+r = post(f"/cases/{cid_b}/feedback", invA,
+         json_body={"category": "Other", "description": "x", "report_id": rid_c})
+check("feedback pointing at another case's report rejected 404", r.status_code == 404,
+      r.status_code)
+r = requests.post(f"{BASE}/cases/{cid_b}/reports",
+                  files={"file": ("b-report.pdf", io.BytesIO(b"%PDF-1.4 case b"), "application/pdf")},
+                  data={"title": "Case B Report", "notes": "released"}, headers=admin, timeout=30)
+check("admin releases the report for cid_b", r.status_code == 200,
+      f"{r.status_code} {r.text[:120]}")
+r = post(f"/cases/{cid_b}/feedback", invA,
+         json_body={"category": "Missing Information", "description": "need logs"})
+check("feedback accepted once the report is released", r.status_code == 200,
+      f"{r.status_code} {r.text[:150]}")
+
+# ---------------------------------------------------------------------------
 
 print()
 print("FAILURES:", len(fails))
 for f in fails:
     print("  -", f)
-print(f"\n{10} scenarios executed; {'ALL CHECKS PASSED' if not fails else 'SECURITY TEST FAILED'}")
+print(f"\n{14} scenarios executed; {'ALL CHECKS PASSED' if not fails else 'SECURITY TEST FAILED'}")
 sys.exit(1 if fails else 0)

@@ -115,8 +115,43 @@ Body: `{ user_id }`. Response: `CaseOut`
 **Admin only.** Revoke an assignment immediately (the row is kept with
 `status='revoked'`, `revoked_at`, `revoked_by` — never deleted): all access
 paths (list, case, evidence, downloads, reports/feedback listings) close at
-once while audit logs, feedback and notifications are preserved. Writes a
-revocation audit entry and notifies the investigator. Response: `CaseOut`
+once while audit logs and feedback are preserved. The investigator's
+notification list is re-filtered by current access, so case notifications
+for the revoked case disappear immediately (the revocation notice itself
+remains). Writes a revocation audit entry and notifies the investigator.
+Response: `CaseOut`
+
+---
+
+## Assignment & Access Management (Administrator only)
+
+The single dashboard section (`/access-management` in the UI) that owns
+every case permission. Nothing is predefined: each grant, revocation,
+re-assignment and transfer is made explicitly by the Administrator and
+recorded. Investigators calling these endpoints receive `403`; anonymous
+callers `401`.
+
+### GET /assignments/history
+**Admin only.** The complete, append-only assignment history: every
+`assigned`, `granted`, `revoked`, `transferred` and `modified` action with
+`admin_id`, `investigator_id`, `case_id`, action, note and `created_at`
+timestamp (rows are never updated or deleted; matching `audit_logs` rows
+are written for each action).
+Query params (optional): `case_id`, `investigator_id`, `limit` (≤1000).
+Response: `AssignmentEventOut[]`
+
+### POST /assignments/transfer
+**Admin only.** Move an existing access grant from one investigator to
+another in one atomic action (revoke + grant commit together): the losing
+investigator is blocked immediately, the gaining investigator receives the
+same single-source-of-truth assignment, `assigned_to` follows the primary
+when applicable, history events (`revoked` + `transferred`) and a
+`transfer_case` audit entry are written, and both investigators are
+notified.
+Body: `{ case_id, from_user_id, to_user_id }`
+Errors: `400` same investigator or non-investigator role, `404` missing
+case/user or source has no active access, `409` target already has access.
+Response: `CaseOut`
 
 ---
 

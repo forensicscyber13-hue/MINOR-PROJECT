@@ -76,7 +76,7 @@
   notifications mark-all-read and the 10-status lifecycle on both dashboards.
 
 ### 11. Assignment-only access control (automated, mandatory)
-- `python _smoke/assignment_access_test.py` — the **3-account, 10-scenario
+- `python _smoke/assignment_access_test.py` — the **3-account, 14-scenario
   security suite** (admin + investigator A `sec_a` + investigator B
   `sec_b`, fresh local DB, never runs against live):
   1. submit → **no access** until the admin assigns (list hidden, case/
@@ -97,6 +97,25 @@
   10. assignment lifecycle is **admin-only** (investigator/anonymous
       assign/share/revoke/review/status → 403/401; re-assignment restores
       access; audit holds `assign_case` + `unshare_case`)
+  11. **complete assignment history** — `/assignments/history` returns
+      every action with admin + investigator + case ids and timestamps
+      (assigned/revoked/modified recorded; case & investigator filters;
+      investigators/anonymous → 403/401)
+  12. **transfer access between investigators** — atomic revoke+grant
+      (loser blocked immediately, gainer gains), `transferred`/`revoked`
+      history events + `transfer_case` audit entry + notifications to
+      both parties; validations 400 (same investigator), 404 (non-holder
+      source / unassigned case), 409 (target already has access);
+      investigators/anonymous → 403/401
+  13. **default-deny seeding, notification & search isolation** — the
+      seeded demo case starts **unassigned** (never auto-granted);
+      grant notices vanish from an investigator's notifications the
+      moment access is revoked (revocation notice survives); search
+      parameters never widen results beyond the caller's authorized set
+  14. **feedback gated on an Administrator-released report** — 409 with
+      no released report (even if status is forced to `report_ready`),
+      404 for another case's report, accepted only after the admin
+      uploads/releases the report
 
 ## Automated Testing
 No pytest suite is included in this delivery. To add:
