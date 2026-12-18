@@ -108,7 +108,7 @@
       source / unassigned case), 409 (target already has access);
       investigators/anonymous → 403/401
   13. **default-deny seeding, notification & search isolation** — the
-      seeded demo case starts **unassigned** (never auto-granted);
+      seeded demo cases start **unassigned** (never auto-granted);
       grant notices vanish from an investigator's notifications the
       moment access is revoked (revocation notice survives); search
       parameters never widen results beyond the caller's authorized set
@@ -120,7 +120,7 @@
   (runs against production, never mutates): history admin-200 /
   investigator-403 / anonymous-401, transfer reject-only probes
   (400 same-investigator as JSON, 403/401 for non-admins), the seeded
-  demo case starts unassigned (investigator list excludes it, admin sees
+  demo cases start unassigned (investigator lists exclude them, admin sees
   zero holders), unassigned case/evidence/feedback → 403.
 
 ## Automated Testing

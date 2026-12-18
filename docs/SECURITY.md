@@ -22,9 +22,9 @@
   access: it is visible to admins only until the admin accepts and assigns
   it to a chosen investigator.
 - **No hardcoded or predefined assignments exist anywhere.** The seed
-  creates accounts and a demo case **without** assigning it — every grant
-  is made dynamically from the dashboard, and a fresh deployment starts
-  with every case restricted to the Administrator alone.
+  creates accounts and demo cases **without** assigning any of them —
+  every grant is made dynamically from the dashboard, and a fresh
+  deployment starts with every case restricted to the Administrator alone.
 - `ensure_case_access()` / `can_access_case()` (in `deps.py`) re-check
   authentication → role → active assignment for **that exact user and
   case** on every case, evidence, report, feedback, notification, download
