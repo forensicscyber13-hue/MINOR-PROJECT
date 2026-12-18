@@ -397,8 +397,11 @@ node _smoke/dual_session_test.js          # admin + investigator tabs in ONE bro
 
 > **Render note:** every git push redeploys the backend and wipes the free-tier SQLite DB.
 > The API **re-seeds itself at startup** (`seed_case_studies` in `backend/app/main.py`):
-> on an empty database it recreates the demo case and re-ingests the 10 case-study
-> documents automatically — verified live with a per-boot id in `/health`.
+> on an empty database it recreates the demo dataset — 3 accounts, the evidence-rich
+> demo case `FC-LIVE-20261208` (10 case-study documents) **plus 5 workflow demo cases**
+> spanning the lifecycle (`FC-DEMO-2601`…`2605`), every one of them **unassigned**, so the
+> Access Management dashboard always opens with real cases to grant / revoke / transfer —
+> verified live with a per-boot id in `/health`.
 
 ## 🌐 11. Deployment
 

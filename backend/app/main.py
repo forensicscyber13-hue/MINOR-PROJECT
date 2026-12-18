@@ -402,11 +402,47 @@ def seed_case_studies():
             evidence_service.ingest_evidence(db, case.id, str(staged), admin.id)
         count = db.query(models.Evidence).filter(models.Evidence.case_id == case.id).count()
 
+        # Workflow demo cases spanning the 10-status lifecycle, so the
+        # Administrator's Case Assignment & Access Management dashboard opens
+        # with real material to grant / revoke / transfer after every deploy.
+        # NO predefined/hardcoded assignment: every case below starts
+        # RESTRICTED like any other — visible to the Administrator alone
+        # until access is granted dynamically from the dashboard.
+        demo_cases = [
+            ("FC-DEMO-2601", "Ransomware Intrusion - Municipal Network",
+             "Municipal workstations encrypted overnight; triage and examination in progress.",
+             "under_examination"),
+            ("FC-DEMO-2602", "Insider Data Exfiltration - Financial Services",
+             "Departing employee exported customer records; final report awaiting admin release.",
+             "report_ready"),
+            ("FC-DEMO-2603", "Mobile Device Seizure - Narcotics Trafficking",
+             "Seized handsets queued for triage; awaiting administrator review before assignment.",
+             "submitted"),
+            ("FC-DEMO-2604", "IoT Botnet C2 Attribution",
+             "Camera fleet beaconing to a suspected C2; correlation and timeline pending.",
+             "pending_review"),
+            ("FC-DEMO-2605", "Payment Fraud - Card Skimmer Ring",
+             "ATM skimmer network examined; report issued and feedback cycle underway.",
+             "feedback_submitted"),
+        ]
+        for demo_number, demo_title, demo_desc, demo_status in demo_cases:
+            evidence_service.create_case(
+                db,
+                schemas.CaseCreate(
+                    case_number=demo_number,
+                    title=demo_title,
+                    description=demo_desc,
+                ),
+                admin.id,
+                status=demo_status,
+            )
+
         # NO predefined/hardcoded assignment: the demo dataset starts
         # RESTRICTED like every other case — visible to the Administrator
         # alone until an Administrator grants access dynamically from the
         # Case Assignment & Access Management dashboard.
-        print(f"seed_case_studies: restored case {case.case_number} with {count} documents (unassigned — admin grants access explicitly)")
+        print(f"seed_case_studies: restored case {case.case_number} with {count} documents plus "
+              f"{len(demo_cases)} workflow demo cases (all unassigned — admin grants access explicitly)")
     except Exception:
         # Never take the API down over demo data — log and continue.
         print("seed_case_studies FAILED:\n" + traceback.format_exc())

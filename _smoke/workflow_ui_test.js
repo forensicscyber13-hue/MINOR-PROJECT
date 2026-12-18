@@ -387,6 +387,16 @@ const navLinks = (page) =>
     await admin.click('button:has-text("Upload Report")');
     await admin.waitForSelector('div[role=dialog]', { timeout: 10000 });
     const dlg = admin.locator('div[role=dialog]');
+    // The case list is fetched async — wait for it before reading options,
+    // otherwise the dialog can render with an empty select (race on slow runs).
+    // state:'attached' (NOT the default 'visible'): <option> nodes in a closed
+    // <select> have a 0x0 rect, so Playwright never reports them visible.
+    await dlg.locator('#rp-case option:not([value=""])').first()
+      .waitFor({ state: 'attached', timeout: 15000 })
+      .catch(async () => {
+        const html = await dlg.innerHTML().catch(() => 'n/a');
+        fail('case list never loaded in upload dialog :: dialog=' + String(html).slice(0, 400));
+      });
     const caseOpts = await dlg.locator('select option').allInnerTexts();
     const idx = caseOpts.findIndex((o) => o.includes(caseNumber));
     if (idx < 0) fail('case not in report upload selector');
@@ -431,6 +441,11 @@ const navLinks = (page) =>
   await step(15, 'feedback: investigator files -> admin responds -> visible', async () => {
     await inv2.goto(BASE + '/feedback', { waitUntil: 'load', timeout: 60000 });
     await inv2.waitForTimeout(1200);
+    // Cases are fetched async on mount — wait for the dropdown to populate
+    // so the assertion below reads a loaded list, not a racing one.
+    // state:'attached' because <option> nodes are never "visible" (0x0 rect).
+    await inv2.locator('#fb-case option[value]:not([value=""])').first()
+      .waitFor({ state: 'attached', timeout: 15000 }).catch(() => {});
     const fbOpts = await inv2.locator('#fb-case option').allInnerTexts();
     const fbIdx = fbOpts.findIndex((o) => o.includes(caseNumber));
     if (fbIdx < 0) fail('case not offered for feedback: ' + JSON.stringify(fbOpts.slice(0, 5)));
