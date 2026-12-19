@@ -95,16 +95,20 @@ const fail = (m) => { throw new Error(m); };
     return 'created ' + newCaseNo;
   });
 
-  // ---------- 4. open case detail ----------
-  await step('cases: open detail modal', async () => {
+  // ---------- 4. open case detail (now a route page at /cases/:id) ----------
+  await step('cases: open detail page', async () => {
     await goto('/cases');
     await page.locator(`tr:has-text("${newCaseNo}") button:has-text("Open")`).first().click();
-    await page.waitForTimeout(900);
-    if (!(await bodyText()).includes(newCaseNo)) fail('detail modal missing case number');
-    await page.keyboard.press('Escape').catch(() => {});
-    await page.mouse.click(20, 20).catch(() => {});
-    await page.waitForTimeout(400);
-    return 'detail shown';
+    await page.waitForURL(/\/cases\/\d+/, { timeout: 15000 });
+    // The detail page fetches its aggregate — poll for the case number.
+    let t = '';
+    for (let i = 0; i < 12; i++) {
+      await page.waitForTimeout(1000);
+      t = await bodyText();
+      if (t.includes(newCaseNo)) break;
+    }
+    if (!t.includes(newCaseNo)) fail('detail page missing case number (url=' + page.url() + ')');
+    return 'detail shown at ' + page.url();
   });
 
   // ---------- 5. evidence view ----------

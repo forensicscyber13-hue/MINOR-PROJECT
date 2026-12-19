@@ -18,6 +18,7 @@ API_PREFIXES = (
     "/auth", "/users", "/cases", "/evidence", "/anti-trace",
     "/threat-replay", "/investigation", "/audit", "/health",
     "/reports", "/feedback", "/notifications", "/assignments",
+    "/dashboard",
 )
 # Prefixes that are never SPA routes -> always proxied.
 ALWAYS_API = {"auth", "users", "health"}
@@ -92,6 +93,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        # A browser navigation (Accept: text/html) to a dynamic SPA route such
+        # as /cases/12 or /reports/3 must serve the app shell — the API JSON
+        # is only for XHR (axios sends Accept: application/json). Mirrors
+        # backend main._is_dynamic_spa_route so direct URLs / refresh work.
+        accept = self.headers.get("Accept", "")
+        if (
+            self._is_api()
+            and "text/html" in accept
+            and "." not in self.path.rsplit("/", 1)[-1]
+        ):
+            self.path = "/index.html"
+            super().do_GET()
+            return
         if self._is_api():
             self._proxy()
         else:

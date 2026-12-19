@@ -298,15 +298,20 @@ const navLinks = (page) =>
   await step(10, 'admin assigns the case to investigator 2', async () => {
     await admin.goto(BASE + '/cases', { waitUntil: 'load', timeout: 60000 });
     await admin.waitForTimeout(1000);
-    await admin.locator(`tr:has-text("${caseNumber}") button:has-text("Open")`).first().click();
-    await admin.waitForSelector('div[role=dialog]', { timeout: 10000 });
-    await admin.click('div[role=dialog] button:has-text("Review & Assignment")');
-    await admin.waitForTimeout(600);
+    // Case detail is a real route page now — click "Open" navigates to /cases/:id
+    const caseRow = admin.locator(`tr:has-text("${caseNumber}")`);
+    await caseRow.locator('button:has-text("Open")').first().click();
+    await admin.waitForURL(/\/cases\/\d+/, { timeout: 15000 });
+    // Wait for the detail page (and its tabs) to finish loading.
+    await admin.waitForSelector('button:has-text("Workflow")', { timeout: 20000 });
+    // Navigate to the Workflow tab on the case detail page
+    await admin.click('button:has-text("Workflow")');
+    await admin.waitForSelector('select[aria-label="Assign investigator"]', { timeout: 15000 });
     const asgOpts = await admin.locator('select[aria-label="Assign investigator"] option').allInnerTexts();
     const asgIdx = asgOpts.findIndex((o) => o.includes('inv2'));
     if (asgIdx < 0) fail('inv2 not in assign selector: ' + JSON.stringify(asgOpts));
     await admin.selectOption('select[aria-label="Assign investigator"]', { index: asgIdx });
-    await admin.click('div[role=dialog] button:text-is("Assign")');
+    await admin.click('button:text-is("Assign")');
     // Poll each post-action read: the assign commits server-side and both
     // pages re-fetch on their own cadence — fixed waits raced it under load.
     let t = '';
@@ -316,7 +321,8 @@ const navLinks = (page) =>
       if (t.includes('inv2')) break;
     }
     if (!t.includes('inv2')) fail('assigned investigator not shown in detail');
-    await admin.keyboard.press('Escape');
+    // On a route page, navigate back instead of pressing Escape
+    await admin.goto(BASE + '/cases', { waitUntil: 'load', timeout: 60000 });
     // inv2 now sees it + has a notification
     await inv2.goto(BASE + '/cases', { waitUntil: 'load', timeout: 60000 });
     let t2 = '';
@@ -342,9 +348,18 @@ const navLinks = (page) =>
     await inv2.goto(BASE + '/evidence', { waitUntil: 'load', timeout: 60000 });
     await inv2.waitForTimeout(1500);
     const sel = inv2.locator('select').first();
-    const opts = await sel.locator('option').allInnerTexts();
-    const idx = opts.findIndex((o) => o.includes(caseNumber));
-    if (idx < 0) fail('assigned case not in evidence selector: ' + JSON.stringify(opts.slice(0, 6)));
+    // Poll until the assigned case appears (the case list loads async).
+    let idx = -1;
+    for (let i = 0; i < 12; i++) {
+      const opts = await sel.locator('option').allInnerTexts();
+      idx = opts.findIndex((o) => o.includes(caseNumber));
+      if (idx >= 0) break;
+      await inv2.waitForTimeout(1000);
+    }
+    if (idx < 0) {
+      const opts = await sel.locator('option').allInnerTexts();
+      fail('assigned case not in evidence selector: ' + JSON.stringify(opts.slice(0, 6)));
+    }
     await sel.selectOption({ index: idx });
     await inv2.waitForTimeout(1500);
     let t = await bodyText(inv2);
@@ -397,10 +412,20 @@ const navLinks = (page) =>
         const html = await dlg.innerHTML().catch(() => 'n/a');
         fail('case list never loaded in upload dialog :: dialog=' + String(html).slice(0, 400));
       });
-    const caseOpts = await dlg.locator('select option').allInnerTexts();
-    const idx = caseOpts.findIndex((o) => o.includes(caseNumber));
-    if (idx < 0) fail('case not in report upload selector');
-    await dlg.locator('select').selectOption({ index: idx });
+    // Poll until THIS case appears in the selector (the list is async and a
+    // single read can race it on a slow run).
+    let idx = -1;
+    for (let i = 0; i < 12; i++) {
+      const caseOpts = await dlg.locator('#rp-case option').allInnerTexts();
+      idx = caseOpts.findIndex((o) => o.includes(caseNumber));
+      if (idx >= 0) break;
+      await admin.waitForTimeout(1000);
+    }
+    if (idx < 0) {
+      const caseOpts = await dlg.locator('#rp-case option').allInnerTexts();
+      fail('case not in report upload selector: ' + JSON.stringify(caseOpts.slice(0, 8)));
+    }
+    await dlg.locator('#rp-case').selectOption({ index: idx });
     await dlg.locator('input[type=text], input:not([type])').first().fill('Final Examination Report — ' + caseNumber);
     await dlg.locator('input[type=file]').setInputFiles(tmp);
     await dlg.locator('button[type=submit]').click();
@@ -430,7 +455,8 @@ const navLinks = (page) =>
     if (!t.includes('Final Examination Report')) fail('report title missing');
     const [download] = await Promise.all([
       inv2.waitForEvent('download', { timeout: 20000 }),
-      inv2.locator('tr:has-text("Final Examination Report") button:has-text("Download")').first().click(),
+      // The reports table's download action is labelled "PDF"
+      inv2.locator('tr:has-text("Final Examination Report") button:has-text("PDF")').first().click(),
     ]);
     const fname = download.suggestedFilename();
     if (fname !== reportName) fail('downloaded file=' + fname);
