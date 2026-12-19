@@ -16,15 +16,18 @@ import {
   Bell,
   FileCheck2,
   MessageSquareText,
+  BarChart3,
+  Users,
+  KeyRound,
+  Inbox,
+  CheckCircle2,
 } from 'lucide-react'
 import {
   casesAPI,
-  evidenceAPI,
-  antiTraceAPI,
-  threatReplayAPI,
   auditAPI,
   reportsAPI,
   notificationsAPI,
+  dashboardAPI,
 } from '../services/api'
 import { CASE_LIFECYCLE, statusMeta } from '../utils/caseStatus'
 
@@ -41,8 +44,14 @@ const formatAgo = (iso) => {
   return new Date(iso).toLocaleDateString()
 }
 
-const StatCard = ({ label, value, hint, icon: Icon, tone, loading }) => (
-  <div className="card card-hover relative overflow-hidden">
+const StatCard = ({ label, value, hint, icon: Icon, tone, loading, to }) => (
+  <div
+    className="card card-hover relative overflow-hidden cursor-pointer"
+    onClick={to ? () => window.location.assign(to) : undefined}
+    role={to ? 'button' : undefined}
+    tabIndex={to ? 0 : undefined}
+    onKeyDown={to ? (e) => e.key === 'Enter' && window.location.assign(to) : undefined}
+  >
     <div
       className="absolute inset-x-0 top-0 h-[3px]"
       style={{ background: `linear-gradient(90deg, ${tone} 0%, transparent 100%)` }}
@@ -128,11 +137,30 @@ const StatusLifecycle = ({ counts, loading }) => {
   )
 }
 
+/* Icon + tone per counter key — shared by both role variants. */
+const COUNTER_STYLE = {
+  total_cases: { icon: FolderOpen, tone: '#3b82f6', to: '/cases' },
+  pending_review: { icon: Inbox, tone: '#f59e0b', to: '/submissions' },
+  under_examination: { icon: Activity, tone: '#a78bfa', to: '/cases' },
+  evidence_items: { icon: Layers, tone: '#22d3ee', to: '/evidence' },
+  reports_released: { icon: FileCheck2, tone: '#22c55e', to: '/reports' },
+  reports_awaiting_approval: { icon: CheckCircle2, tone: '#f59e0b', to: '/reports' },
+  active_assignments: { icon: KeyRound, tone: '#3b82f6', to: '/access-management' },
+  analysis_runs: { icon: BarChart3, tone: '#a78bfa', to: '/investigation' },
+  my_cases: { icon: FolderOpen, tone: '#3b82f6', to: '/cases' },
+  my_evidence: { icon: Layers, tone: '#22d3ee', to: '/evidence' },
+  released_reports: { icon: FileCheck2, tone: '#22c55e', to: '/reports' },
+  awaiting_feedback: { icon: MessageSquareText, tone: '#f59e0b', to: '/reports' },
+  my_feedback: { icon: MessageSquareText, tone: '#22d3ee', to: '/feedback' },
+  unread_notifications: { icon: Bell, tone: '#f59e0b', to: '/notifications' },
+  submissions_in_review: { icon: Clock, tone: '#f59e0b', to: '/submit-case' },
+}
+
 export default function Dashboard() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const isAdmin = (user?.role || '') === 'admin'
-  const [stats, setStats] = useState({ cases: 0, evidence: 0, alerts: 0, events: 0, reports: 0 })
+  const [counters, setCounters] = useState([])
   const [counts, setCounts] = useState({})
   const [recent, setRecent] = useState([])
   const [activeCases, setActiveCases] = useState([])
@@ -144,7 +172,11 @@ export default function Dashboard() {
 
     const load = async () => {
       try {
-        const casesRes = await casesAPI.list()
+        // 8 role-scoped counters from one endpoint (no N+1 fan-out).
+        const [statsRes, casesRes] = await Promise.all([
+          dashboardAPI.stats().catch(() => ({ data: { counters: [] } })),
+          casesAPI.list().catch(() => ({ data: [] })),
+        ])
         const cases = Array.isArray(casesRes.data) ? casesRes.data : []
 
         const statusCounts = {}
@@ -152,56 +184,17 @@ export default function Dashboard() {
           statusCounts[c.status] = (statusCounts[c.status] || 0) + 1
         })
 
-        // Evidence counts are visible to both roles (server scopes the list).
-        const perCase = await Promise.all(
-          cases.map(async (c) => {
-            const ev = await evidenceAPI.list(c.id).catch(() => ({ data: [] }))
-            return { evidenceCount: Array.isArray(ev.data) ? ev.data.length : 0 }
-          })
-        )
-
-        // Integrity/timeline checks and the audit feed are Admin-only APIs —
-        // Investigators would only collect 403s, so they are skipped entirely.
-        let alerts = 0
-        let events = 0
-        let logs = []
-        if (isAdmin) {
-          const eng = await Promise.all(
-            cases.map(async (c) => {
-              const [tl, verify] = await Promise.all([
-                threatReplayAPI.timeline(c.id).catch(() => ({ data: {} })),
-                antiTraceAPI.verifyCase(c.id).catch(() => ({ data: null })),
-              ])
-              const eventCount = tl.data?.total_events || 0
-              const rows = Array.isArray(verify.data?.results) ? verify.data.results : []
-              const caseAlerts = rows.filter(
-                (r) => r.integrity_valid === false || r.anomaly_detected === true
-              ).length
-              return { eventCount, caseAlerts }
-            })
-          )
-          events = eng.reduce((s, x) => s + x.eventCount, 0)
-          alerts = eng.reduce((s, x) => s + x.caseAlerts, 0)
-          const auditRes = await auditAPI.list().catch(() => ({ data: [] }))
-          logs = Array.isArray(auditRes.data) ? auditRes.data : []
-        }
-
-        const [reportsRes, notesRes] = await Promise.all([
+        const [reportsRes, notesRes, auditRes] = await Promise.all([
           reportsAPI.mine().catch(() => ({ data: [] })),
           notificationsAPI.list().catch(() => ({ data: [] })),
+          isAdmin ? auditAPI.list().catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
         ])
         const myReports = Array.isArray(reportsRes.data) ? reportsRes.data : []
         const myNotes = Array.isArray(notesRes.data) ? notesRes.data : []
-        if (!isAdmin) logs = myNotes
+        const logs = isAdmin ? (Array.isArray(auditRes.data) ? auditRes.data : []) : myNotes
 
         if (cancelled) return
-        setStats({
-          cases: cases.length,
-          evidence: perCase.reduce((s, x) => s + x.evidenceCount, 0),
-          alerts,
-          events,
-          reports: myReports.length,
-        })
+        setCounters(Array.isArray(statsRes.data?.counters) ? statsRes.data.counters : [])
         setCounts(statusCounts)
         setRecent(logs.slice(0, 6))
         setActiveCases(cases.slice(0, 5))
@@ -223,88 +216,18 @@ export default function Dashboard() {
     }
   }, [isAdmin])
 
-  const statsList = isAdmin
-    ? [
-        {
-          label: 'Active Cases',
-          value: stats.cases,
-          hint: 'Investigations opened',
-          icon: FolderOpen,
-          tone: '#3b82f6',
-          to: '/cases',
-        },
-        {
-          label: 'Evidence Items',
-          value: stats.evidence,
-          hint: 'Verified working copies',
-          icon: Layers,
-          tone: '#22d3ee',
-          to: '/evidence',
-        },
-        {
-          label: 'Integrity Alerts',
-          value: stats.alerts,
-          hint: 'Hash mismatches flagged',
-          icon: AlertTriangle,
-          tone: stats.alerts > 0 ? '#f59e0b' : '#22c55e',
-          to: '/anti-trace',
-        },
-        {
-          label: 'Timeline Events',
-          value: stats.events,
-          hint: 'Reconstructed events',
-          icon: Activity,
-          tone: '#a78bfa',
-          to: '/threat-replay',
-        },
-      ]
-    : [
-        {
-          label: 'My Cases',
-          value: stats.cases,
-          hint: 'Assigned to me by the Administrator',
-          icon: FolderOpen,
-          tone: '#3b82f6',
-          to: '/cases',
-        },
-        {
-          label: 'Evidence Items',
-          value: stats.evidence,
-          hint: 'Working copies I can access',
-          icon: Layers,
-          tone: '#22d3ee',
-          to: '/evidence',
-        },
-        {
-          label: 'My Reports',
-          value: stats.reports,
-          hint: 'Final reports assigned to me',
-          icon: FileCheck2,
-          tone: '#22c55e',
-          to: '/reports',
-        },
-        {
-          label: 'Feedback Filed',
-          value: (counts.feedback_submitted || 0),
-          hint: 'Cases awaiting admin response',
-          icon: MessageSquareText,
-          tone: '#f59e0b',
-          to: '/feedback',
-        },
-      ]
-
   const quickActions = isAdmin
     ? [
         { label: 'Open Cases', desc: 'Browse and manage investigations', icon: FolderOpen, to: '/cases' },
         { label: 'Upload Evidence', desc: 'Ingest a new working copy', icon: Layers, to: '/evidence' },
         { label: 'Verify Integrity', desc: 'Re-check SHA-256/512 hashes', icon: ShieldCheck, to: '/anti-trace' },
-        { label: 'View Timeline', desc: 'Replay reconstructed events', icon: Activity, to: '/threat-replay' },
+        { label: 'Generate Report', desc: '15-section report from saved outputs', icon: FileCheck2, to: '/reports' },
       ]
     : [
         { label: 'Submit New Case', desc: 'Send a case for admin review', icon: FilePlus2, to: '/submit-case' },
         { label: 'Track Submissions', desc: 'Follow your submission status', icon: Clock, to: '/submit-case' },
         { label: 'My Cases', desc: 'Cases assigned to me', icon: FolderOpen, to: '/cases' },
-        { label: 'My Reports', desc: 'Download assigned final reports', icon: FileCheck2, to: '/reports' },
+        { label: 'My Reports', desc: 'Download released reports', icon: FileCheck2, to: '/reports' },
       ]
 
   const activityTitle = isAdmin ? 'Recent Activity' : 'Recent Notifications'
@@ -332,7 +255,7 @@ export default function Dashboard() {
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-muted)] max-w-xl">
               {isAdmin
-                ? 'Review submissions, examine evidence with the forensic engines and issue final reports.'
+                ? 'Review submissions, examine evidence with the forensic engines, generate reports and release them.'
                 : 'Submit cases for review, track your submissions and work the cases the Administrator assigns to you.'}
             </p>
           </div>
@@ -374,11 +297,27 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* Stats */}
+      {/* 8 role-scoped counters from /dashboard/stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {statsList.map((s) => (
-          <StatCard key={s.label} {...s} loading={loading} />
-        ))}
+        {counters.map((c) => {
+          const style = COUNTER_STYLE[c.key] || { icon: BarChart3, tone: '#3b82f6' }
+          return (
+            <StatCard
+              key={c.key}
+              label={c.label}
+              value={c.value}
+              hint={isAdmin ? 'All workspace data' : 'Scoped to your assignments'}
+              icon={style.icon}
+              tone={style.tone}
+              to={style.to}
+              loading={loading}
+            />
+          )
+        })}
+        {loading && counters.length === 0 &&
+          Array.from({ length: 8 }).map((_, i) => (
+            <StatCard key={`skeleton-${i}`} label="Loading…" value={0} hint="" icon={BarChart3} tone="#3b82f6" loading />
+          ))}
       </div>
 
       {/* 10-status lifecycle (both roles) */}
@@ -515,7 +454,7 @@ export default function Dashboard() {
                 {activeCases.map((c) => (
                   <li key={c.id}>
                     <button
-                      onClick={() => navigate('/cases')}
+                      onClick={() => navigate(`/cases/${c.id}`)}
                       className="w-full flex items-center gap-3 rounded-lg border border-[var(--border)] px-3 py-2.5 text-left transition-colors hover:border-[var(--accent)]"
                     >
                       <span className="min-w-0 flex-1">

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   FileCheck2,
   RefreshCw,
@@ -10,10 +11,14 @@ import {
   X,
   FileText,
   MessageSquareText,
+  Sparkles,
+  Clock,
+  ChevronRight,
 } from 'lucide-react'
 import { reportsAPI, casesAPI } from '../services/api'
 import { errorMessage } from '../utils/errors'
 import { useAuth } from '../context/AuthContext'
+import { reportStatusMeta } from '../utils/caseStatus'
 
 const formatSize = (bytes) => {
   const n = Number(bytes) || 0
@@ -25,6 +30,7 @@ const formatSize = (bytes) => {
 export default function Reports() {
   const { user } = useAuth()
   const isAdmin = (user?.role || '') === 'admin'
+  const navigate = useNavigate()
 
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
@@ -40,6 +46,12 @@ export default function Reports() {
   const [fieldErrors, setFieldErrors] = useState({})
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef(null)
+
+  // Generate modal (admin)
+  const [genOpen, setGenOpen] = useState(false)
+  const [genCase, setGenCase] = useState('')
+  const [genError, setGenError] = useState('')
+  const [generating, setGenerating] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -63,10 +75,45 @@ export default function Reports() {
     try {
       const res = await casesAPI.list()
       const all = Array.isArray(res.data) ? res.data : []
-      // Reports make sense on cases past the review queue
       setCases(all.filter((c) => !['rejected'].includes(c.status)))
     } catch {
       setCases([])
+    }
+  }
+
+  const openGenerate = async () => {
+    setGenOpen(true)
+    setGenError('')
+    setSuccess('')
+    try {
+      const res = await casesAPI.list()
+      const all = Array.isArray(res.data) ? res.data : []
+      setCases(all.filter((c) => !['rejected'].includes(c.status)))
+    } catch {
+      setCases([])
+    }
+  }
+
+  const handleGenerate = async (e) => {
+    e.preventDefault()
+    setGenError('')
+    if (!genCase) {
+      setGenError('Select the case to generate a report for.')
+      return
+    }
+    setGenerating(true)
+    setError('')
+    try {
+      const res = await reportsAPI.generate(Number(genCase))
+      setGenOpen(false)
+      setGenCase('')
+      setSuccess('Draft report generated from saved outputs.')
+      navigate(`/reports/${res.data.id}`)
+    } catch (err) {
+      const detail = err.response?.data?.detail
+      setGenError(typeof detail === 'string' ? detail : errorMessage(err, 'Generation failed.'))
+    } finally {
+      setGenerating(false)
     }
   }
 
@@ -90,7 +137,7 @@ export default function Reports() {
       setOpen(false)
       setForm({ case_id: '', title: '', notes: '' })
       setFile(null)
-      setSuccess('Report uploaded and marked ready — the case parties were notified.')
+      setSuccess('Report uploaded and released — the case parties were notified.')
       load()
     } catch (err) {
       setError(errorMessage(err, 'Report upload failed.'))
@@ -124,9 +171,20 @@ export default function Reports() {
       String(r.title || '').toLowerCase().includes(q) ||
       String(r.case_number || '').toLowerCase().includes(q) ||
       String(r.original_filename || '').toLowerCase().includes(q) ||
-      String(r.case_title || '').toLowerCase().includes(q)
+      String(r.case_title || '').toLowerCase().includes(q) ||
+      String(r.status || '').toLowerCase().includes(q)
     )
   })
+
+  const openReport = (r) => {
+    // The list endpoint carries metadata only — the preview page fetches
+    // its own sections, so any generated report can be opened.
+    if (r.kind === 'generated') {
+      navigate(`/reports/${r.id}`)
+    } else {
+      download(r)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -137,8 +195,8 @@ export default function Reports() {
           </h1>
           <p className="text-[var(--text-muted)] mt-1">
             {isAdmin
-              ? 'Upload the final analysed report for a case - every upload creates a new immutable version.'
-              : 'Final reports the Administrator released for your assigned cases. Download them here.'}
+              ? 'Generate 15-section reports from saved outputs, manage the approval workflow, or upload external files.'
+              : 'Reports the Administrator released for your assigned cases. Preview and download them here.'}
           </p>
         </div>
         <div className="flex gap-2.5">
@@ -147,10 +205,16 @@ export default function Reports() {
             Refresh
           </button>
           {isAdmin && (
-            <button onClick={openUpload} className="btn-primary text-sm">
-              <Upload className="w-4 h-4 inline mr-1.5 -mt-0.5" />
-              Upload Report
-            </button>
+            <>
+              <button onClick={openGenerate} className="btn-primary text-sm">
+                <Sparkles className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+                Generate Report
+              </button>
+              <button onClick={openUpload} className="btn-outline text-sm">
+                <Upload className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+                Upload Report
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -174,7 +238,7 @@ export default function Reports() {
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
             <input
               className="input w-full !pl-9"
-              placeholder="Search by title, case number or file…"
+              placeholder="Search by title, case number, status…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search reports"
@@ -191,11 +255,11 @@ export default function Reports() {
               <tr>
                 <th className="table-header">Report</th>
                 <th className="table-header">Case</th>
-                {isAdmin && <th className="table-header">For</th>}
+                <th className="table-header">Status</th>
                 <th className="table-header">Version</th>
-                <th className="table-header">Hash (SHA-256)</th>
-                <th className="table-header">Uploaded</th>
-                <th className="table-header w-28">Actions</th>
+                <th className="table-header">Kind</th>
+                {isAdmin && <th className="table-header">For</th>}
+                <th className="table-header w-32">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -216,62 +280,80 @@ export default function Reports() {
                       </p>
                       <p className="mt-1 text-xs text-[var(--text-muted)] max-w-sm mx-auto">
                         {isAdmin
-                          ? 'Upload a final report from an examined case to notify the investigator.'
+                          ? 'Generate a 15-section report from saved outputs, or upload an external file.'
                           : 'Reports released by the Administrator for cases assigned to you will appear here.'}
                       </p>
                       {isAdmin && !query && (
-                        <button onClick={openUpload} className="mt-4 btn-primary text-sm">
-                          <Upload className="w-4 h-4 inline mr-1.5 -mt-0.5" />
-                          Upload Report
-                        </button>
+                        <div className="mt-4 flex justify-center gap-2.5">
+                          <button onClick={openGenerate} className="btn-primary text-sm">
+                            <Sparkles className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+                            Generate Report
+                          </button>
+                          <button onClick={openUpload} className="btn-outline text-sm">
+                            <Upload className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+                            Upload Report
+                          </button>
+                        </div>
                       )}
                     </div>
                   </td>
                 </tr>
               ) : (
-                filtered.map((r) => (
-                  <tr key={r.id} className="hover:bg-[var(--bg-elevated)] transition-colors">
-                    <td className="table-cell max-w-[240px]">
-                      <span className="flex items-center gap-1.5 text-[var(--text-primary)]">
-                        <FileText className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                        <span className="truncate">{r.title}</span>
-                      </span>
-                      <span className="block truncate text-[11px] text-[var(--text-muted)] mono mt-0.5">
-                        {r.original_filename} · {formatSize(r.file_size)}
-                      </span>
-                    </td>
-                    <td className="table-cell max-w-[200px]">
-                      <span className="block truncate text-xs text-[var(--accent)] mono">
-                        {r.case_number || `case #${r.case_id}`}
-                      </span>
-                      <span className="block truncate text-[11px] text-[var(--text-muted)]">
-                        {r.case_title}
-                      </span>
-                    </td>
-                    {isAdmin && (
-                      <td className="table-cell text-xs text-[var(--text-muted)] whitespace-nowrap">
-                        {r.owner_username || '—'}
+                filtered.map((r) => {
+                  const st = reportStatusMeta(r.status)
+                  const isGenerated = r.kind === 'generated'
+                  return (
+                    <tr key={r.id} className="hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer" onClick={() => openReport(r)}>
+                      <td className="table-cell max-w-[240px]">
+                        <span className="flex items-center gap-1.5 text-[var(--text-primary)]">
+                          <FileText className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                          <span className="truncate">{r.title}</span>
+                        </span>
+                        <span className="block truncate text-[11px] text-[var(--text-muted)] mono mt-0.5">
+                          {r.original_filename} · {formatSize(r.file_size)}
+                        </span>
                       </td>
-                    )}
-                    <td className="table-cell">
-                      <span className="badge badge-info">v{r.version}</span>
-                    </td>
-                    <td className="table-cell font-mono text-[11px] text-[var(--text-muted)] max-w-[140px]">
-                      <span className="block truncate" title={r.sha256 || ''}>
-                        {r.sha256 ? `${r.sha256.slice(0, 16)}…` : '—'}
-                      </span>
-                    </td>
-                    <td className="table-cell font-mono text-xs text-[var(--text-muted)] whitespace-nowrap">
-                      {r.created_at ? new Date(r.created_at).toLocaleString() : '—'}
-                    </td>
-                    <td className="table-cell">
-                      <button onClick={() => download(r)} className="btn-outline text-xs py-1.5">
-                        <Download className="w-3 h-3 inline mr-1 -mt-0.5" />
-                        Download
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                      <td className="table-cell max-w-[200px]">
+                        <span className="block truncate text-xs text-[var(--accent)] mono">
+                          {r.case_number || `case #${r.case_id}`}
+                        </span>
+                        <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                          {r.case_title}
+                        </span>
+                      </td>
+                      <td className="table-cell">
+                        <span className={`badge ${st.badge}`}>{st.label}</span>
+                      </td>
+                      <td className="table-cell">
+                        <span className="badge badge-info">v{r.version}</span>
+                      </td>
+                      <td className="table-cell">
+                        <span className={`badge ${isGenerated ? 'badge-valid' : 'badge'}`}>
+                          {isGenerated ? 'Generated' : 'Upload'}
+                        </span>
+                      </td>
+                      {isAdmin && (
+                        <td className="table-cell text-xs text-[var(--text-muted)] whitespace-nowrap">
+                          {r.owner_username || '—'}
+                        </td>
+                      )}
+                      <td className="table-cell" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex gap-1.5">
+                          {isGenerated && (
+                            <button onClick={() => navigate(`/reports/${r.id}`)} className="btn-outline text-xs py-1.5">
+                              <FileText className="w-3 h-3 inline mr-1 -mt-0.5" />
+                              Preview
+                            </button>
+                          )}
+                          <button onClick={() => download(r)} className="btn-outline text-xs py-1.5">
+                            <Download className="w-3 h-3 inline mr-1 -mt-0.5" />
+                            PDF
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
               )}
             </tbody>
           </table>
@@ -284,6 +366,74 @@ export default function Reports() {
           Found an issue with a report? Open the case and file feedback — your feedback is stored
           separately and never alters the report or the evidence.
         </p>
+      )}
+
+      {/* ---- Generate modal (admin) ---- */}
+      {genOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !generating) setGenOpen(false)
+          }}
+        >
+          <div role="dialog" aria-modal="true" aria-labelledby="gen-report-title" className="card w-full max-w-md">
+            <div className="flex items-start justify-between gap-3">
+              <h3 id="gen-report-title" className="text-lg font-bold text-[var(--text-primary)]">
+                Generate 15-Section Report
+              </h3>
+              <button
+                onClick={() => !generating && setGenOpen(false)}
+                aria-label="Close dialog"
+                className="p-1.5 -mr-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--text-muted)] mt-1 mb-4">
+              Built from saved case data only — evidence hashes, analysis runs, chain of custody.
+              Missing outputs render as "Not Executed" / "Not Available" / "Not Applicable".
+            </p>
+            <form onSubmit={handleGenerate} className="space-y-4" noValidate>
+              <div>
+                <label className="label" htmlFor="gen-case">
+                  Case <span className="text-[var(--danger)]">*</span>
+                </label>
+                <select
+                  id="gen-case"
+                  className={`input w-full${genError ? ' border-[var(--danger)]' : ''}`}
+                  value={genCase}
+                  onChange={(e) => setGenCase(e.target.value)}
+                >
+                  <option value="">Select a case…</option>
+                  {cases.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.case_number} — {c.title}
+                    </option>
+                  ))}
+                </select>
+                {genError && <p className="mt-1.5 text-xs text-[var(--danger)]">{genError}</p>}
+              </div>
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-1">
+                <button type="button" className="btn-outline py-2.5" onClick={() => setGenOpen(false)} disabled={generating}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary py-2.5" disabled={generating}>
+                  {generating ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 inline animate-spin mr-2 -mt-0.5" />
+                      Generating…
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+                      Generate Draft
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* ---- Upload modal (admin) ---- */}
@@ -302,7 +452,7 @@ export default function Reports() {
           >
             <div className="flex items-start justify-between gap-3">
               <h3 id="upload-report-title" className="text-lg font-bold text-[var(--text-primary)]">
-                Upload Final Report
+                Upload External Report
               </h3>
               <button
                 onClick={() => !uploading && setOpen(false)}

@@ -28,6 +28,8 @@ const Audit = lazy(() => import('./pages/Audit'))
 const SubmitCase = lazy(() => import('./pages/SubmitCase'))
 const Submissions = lazy(() => import('./pages/Submissions'))
 const Reports = lazy(() => import('./pages/Reports'))
+const ReportPreview = lazy(() => import('./pages/ReportPreview'))
+const CaseDetail = lazy(() => import('./pages/CaseDetail'))
 const Investigators = lazy(() => import('./pages/Investigators'))
 const AccessManagement = lazy(() => import('./pages/AccessManagement'))
 const Feedback = lazy(() => import('./pages/Feedback'))
@@ -278,7 +280,8 @@ const TopBar = ({ onToggleSidebar, sidebarOpen }) => {
   }
   const title =
     titles[location.pathname] ||
-    (location.pathname.startsWith('/cases/') ? 'Case Details' : 'EvidenceFusion AI')
+    (location.pathname.startsWith('/cases/') ? 'Case Details' :
+     location.pathname.startsWith('/reports/') ? 'Report Preview' : 'EvidenceFusion AI')
 
   return (
     <header className="app-topbar">
@@ -378,6 +381,7 @@ export default function App() {
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/cases" element={<Cases />} />
+                <Route path="/cases/:id" element={<CaseDetail />} />
                 <Route path="/evidence" element={<Evidence />} />
                 {/* Forensic engines + audit + admin modules are Admin-only
                     (the API enforces the same rules server-side). */}
@@ -395,6 +399,7 @@ export default function App() {
                     server-side to what the caller may see). */}
                 <Route path="/submit-case" element={<RequireRole roles={['investigator']}><SubmitCase /></RequireRole>} />
                 <Route path="/reports" element={<Reports />} />
+                <Route path="/reports/:id" element={<ReportPreview />} />
                 <Route path="/feedback" element={<Feedback />} />
                 <Route path="/notifications" element={<Notifications />} />
                 <Route path="/settings" element={<SettingsPage />} />

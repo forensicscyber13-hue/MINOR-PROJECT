@@ -97,6 +97,9 @@ export const casesAPI = {
   create: (data) => api.post('/cases/', data),
   get: (id) => api.get(`/cases/${id}`),
   update: (id, data) => api.patch(`/cases/${id}`, data),
+  // Full case-detail aggregate: info + evidence + latest analyses +
+  // reports + feedback + merged activity in one request.
+  detail: (id) => api.get(`/cases/${id}/detail`),
 }
 
 /* ---- Submission workflow (Investigator -> Admin review) ---- */
@@ -119,7 +122,8 @@ export const submissionsAPI = {
   mine: () => api.get('/cases/submissions/mine'),
 }
 
-/* ---- Final analysed reports (Admin uploads, case parties download) ---- */
+/* ---- Final analysed reports (Admin uploads, system-generated drafts,
+       approval workflow, released downloads) ---- */
 export const reportsAPI = {
   all: () => api.get('/reports/'),
   mine: () => api.get('/reports/mine'),
@@ -130,6 +134,27 @@ export const reportsAPI = {
     }),
   get: (id) => api.get(`/reports/${id}`),
   download: (id) => api.get(`/reports/${id}/download`, { responseType: 'blob' }),
+  // --- System-generated 15-section reports ---
+  generate: (caseId, data) => api.post(`/cases/${caseId}/reports/generate`, data || {}),
+  submitForApproval: (id, note) =>
+    api.post(`/reports/${id}/submit-for-approval`, { note }),
+  approve: (id, note) => api.post(`/reports/${id}/approve`, { note }),
+  reject: (id, note) => api.post(`/reports/${id}/reject`, { note }),
+  release: (id, note) => api.post(`/reports/${id}/release`, { note }),
+}
+
+/* ---- Forensic module runs (persisted against Case ID) ---- */
+export const analysesAPI = {
+  // Latest run per module for a case (?history=1 for full history)
+  latest: (caseId, history) =>
+    api.get(`/cases/${caseId}/analyses`, { params: history ? { history: 1 } : {} }),
+  run: (caseId, module) => api.post(`/cases/${caseId}/analyses/${module}`),
+  get: (runId) => api.get(`/analyses/${runId}`),
+}
+
+/* ---- Dashboard statistics (8 role-scoped counters) ---- */
+export const dashboardAPI = {
+  stats: () => api.get('/dashboard/stats'),
 }
 
 /* ---- Investigator feedback (stored separately from the report) ---- */
