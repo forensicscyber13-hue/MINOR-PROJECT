@@ -49,7 +49,22 @@
 - [ ] Report file type outside the allow-list (e.g. `.html`) → 400; oversized file → 400
 - [ ] Investigator on the case downloads the report; an unrelated investigator → 403
 - [ ] Each re-upload creates a new immutable version (`v1`, `v2`, …)
-- [ ] Investigator files feedback only while status is `report_ready`/`feedback_submitted` → stored in its own table (report version unchanged)
+- [ ] Admin **generates** a report from saved module outputs → draft with the 15
+  fixed sections in order; missing outputs render as "Not Executed" /
+  "Not Available" / "Not Applicable" — never invented data; the AI section
+  labels its text as unverified
+- [ ] Workflow (admin only): draft → Submit for Approval → Approve → Release;
+  Reject (reason required) returns it to draft; invalid transitions → 409;
+  uploaded reports never enter the workflow (409)
+- [ ] Released report: assigned investigator previews all 15 sections and
+  downloads `{token}_Forensic_Report_v{n}.pdf`; unassigned investigator →
+  403 on API **and** "Report unavailable" on a direct URL (no section
+  content leaked)
+- [ ] Regenerating while still a draft refreshes it in place; generating
+  after release creates the next version and the old version stays listed
+- [ ] Investigator files feedback only while the case is `report_ready` /
+  `feedback_submitted` **and** the latest report is `released` → stored in
+  its own table (report version unchanged)
 - [ ] Admin responds to feedback → visible to the filing investigator
 - [ ] Assignment grants access (investigator now sees case + evidence + notifications); revoke removes it **immediately** (list, downloads and evidence all 403) while audit log and feedback are preserved
 - [ ] Notifications: mark one / mark all read — only ever the caller's own rows
@@ -70,7 +85,9 @@
   evidence → `SUB-…` reference, review round-trip from the **My
   Submissions tracking view** (status + review dialogue only), unique case
   number with 409, cross-access denial, assignment + notification,
-  evidence access when assigned, engine gating, report download by the
+  evidence access when assigned, case detail as a real route
+  (`/cases/:id` with workflow + assignment controls), engine gating,
+  report download by the
   **assigned** investigator (unassigned owner denied), feedback round-trip
   (filed by the assigned investigator; owner sees nothing),
   notifications mark-all-read and the 10-status lifecycle on both dashboards.
@@ -123,6 +140,37 @@
   demo cases start unassigned (investigator lists exclude them, admin sees
   zero holders), unassigned case/evidence/feedback → 403.
 
+### 12. 15-section report system (automated)
+- `python _smoke/report_system_test.py` — **66 API checks** against a local
+  uvicorn on a fresh DB: submit → accept → assign → run all three modules;
+  generation reads **only saved outputs**; the 15 sections in the exact
+  order; honest placeholders ("Not Applicable" for a module with no
+  events, "Not Available" for a missing AI summary); the full state
+  machine draft → submit-for-approval → approve → release with invalid
+  transitions 409 and reject-requires-note 400; regenerate-in-place while
+  a draft vs a **new version after release** with version history kept;
+  PDF download with recorded sha256; dashboard counters role-scoped;
+  `/cases/{id}/detail` aggregate; feedback gated on a released report;
+  IDOR: an unassigned investigator gets 403/404 on report detail,
+  download, case detail and analyses; revocation closes every report path
+  immediately while audit + feedback survive.
+  > ⚠️ **`TARGET` defaults to the live deployment** — always set
+  > `$env:TARGET="http://127.0.0.1:8005"` for local runs.
+- `node _smoke/report_ui_test.js` — **10 browser checks** against the
+  production bundle (`frontend/dist-test` via `local_serve.py`): the
+  dashboard renders all 8 admin counters; the case table has the required
+  columns with working search + status filter; the case detail route
+  `/cases/:id` shows 5 tabs, 2 evidence items with hashes and 3 module
+  runs with honest statuses; Generate Report modal → `/reports/:id`;
+  exactly 15 section headers in order with the "Not Applicable"
+  placeholder and the AI disclaimer; workflow transitions update the
+  status badge and disappear after release; the reports list shows
+  status/kind/version; the assigned investigator previews all 15 sections
+  and downloads `{token}_Forensic_Report_v1.pdf`; the unassigned
+  investigator is blocked (API 403/404, direct-URL error page with no
+  leaked content, hidden from the list); and the investigator empty state
+  is meaningful.
+
 ## Automated Testing
 No pytest suite is included in this delivery. To add:
 ```powershell
@@ -131,5 +179,8 @@ pip install pytest httpx
 ```
 
 ## What is NOT tested (by design)
-- No synthetic/forged forensic results are ever presented.
-- AI summaries are not treated as ground truth.
+- No synthetic/forged forensic results are ever presented — generated
+  reports contain only saved data, and "Not Executed" / "Not Available" /
+  "Not Applicable" where data is missing.
+- AI summaries are not treated as ground truth (section 12 of a generated
+  report labels every AI suggestion as unverified).

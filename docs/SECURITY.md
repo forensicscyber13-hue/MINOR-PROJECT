@@ -6,7 +6,7 @@
 3. **Private storage.** Evidence is stored outside the public web root (dev: `storage/evidence/`; prod: private Cloudflare R2 bucket).
 4. **No binary execution.** Metadata extraction reads filesystem stats only; uploaded executables/scripts are never executed.
 5. **File validation.** Uploads are checked against an allowed-extension list before ingest.
-6. **AI separated from verified findings.** Google Gemini summaries are labeled `ai_generated` and are investigative aids only — never admissible as verified forensic evidence. Verified findings (hashes, integrity, timeline) come from the local engines.
+6. **AI separated from verified findings.** Google Gemini summaries are labeled `ai_generated` and are investigative aids only — never admissible as verified forensic evidence. Verified findings (hashes, integrity, timeline) come from the local engines. Generated reports carry the same rule: section 12 (AI Investigation Summary) explicitly labels its text as unverified, and AI generation has a hard timeout that degrades to "Not Available" rather than blocking or fabricating content.
 
 ## Authentication & RBAC
 - Stateless JWT (HS256) with configurable expiry.
@@ -43,10 +43,22 @@
   **re-filtered by current access**: case notifications for a revoked
   case disappear immediately (only the revocation notice itself, and
   updates on their own submissions, survive).
-- Report visibility additionally requires **admin release**: reports are
-  only served to assigned investigators when uploaded by an admin;
-  investigators can never upload/release a report, and feedback is only
-  accepted against an Administrator-released report.
+- Report visibility additionally requires **admin release**: a report is
+  only served to an investigator holding an active assignment **and** with
+  `status == "released"` — drafts, pending-approval and approved-but-
+  unreleased generated reports are Administrator-only, and uploaded files
+  are released on upload. Investigators can never generate, upload,
+  approve or release a report (every workflow endpoint is
+  `require_admin`; `403` otherwise), downloads re-check the same rule
+  server-side, and feedback is only accepted against an
+  Administrator-released report.
+- **Report content integrity:** generated reports are built only from
+  saved rows (evidence hashes, persisted module runs, audit/assignment
+  records) — never invented; the rendered PDF's sha256/sha512 are stored
+  on the report row, every transition is audit-logged, and released
+  versions are immutable (regeneration only refreshes an unreleased
+  draft; after release a regeneration creates the next version while the
+  old one stays retrievable).
 - Only an authenticated admin may create, modify, revoke, **transfer** or
   approve assignments (`/assign`, `/share`, `DELETE /share/{id}`,
   `/assignments/transfer`, `/review`, `/status`, `PATCH /cases/{id}`,

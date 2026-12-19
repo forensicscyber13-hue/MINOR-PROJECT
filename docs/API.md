@@ -67,6 +67,16 @@ Get a case — admin or an investigator with an **active assignment** for
 this exact case. Anyone else (including the submitter before assignment)
 → `403` with a generic detail that leaks no case data. Response: `CaseOut`
 
+### GET /cases/{id}/detail
+Single-request aggregate for the case detail page (`/cases/:id`): `case`,
+`evidence`, `analyses` (latest run per module), `reports` (every version,
+role-filtered), `feedback`, a merged `activity` feed (audit + assignment +
+analysis + report + feedback events, newest first), `counts`, plus computed
+`report_status` (`not_generated|draft|pending_approval|approved|released|
+rejected`) and `analysis_status` (`not_run|executed|partial|failed`).
+Same access rule as `GET /cases/{id}` (admin or active assignment).
+Response: `CaseDetailOut`
+
 ### GET /cases/submissions/mine
 The caller's OWN submissions — a tracking view for the submission
 workflow, not case access: ref, status, review/response dialogue and
@@ -220,6 +230,46 @@ Response: `InvestigationSummaryOut` (`summary`, `ai_generated`, `verified_findin
 
 ---
 
+## Analysis Runs (persisted forensic module executions)
+
+All three engines record every execution against the case as an
+`AnalysisRun` with per-item `AnalysisResult` rows — the report generator
+reads **only these saved rows**, never a live re-run. Status is decided
+server-side and reported honestly: `executed`, `failed` (unexpected error
+or unreadable stored file) or `not_applicable` (e.g. AntiTrace with no
+evidence, EvidenceFusion with fewer than two items, ThreatReplay with no
+timeline events).
+
+### POST /cases/{case_id}/analyses/{module}
+**Admin only** (investigator → 403). Execute a module for a case and
+persist the run + results.
+`module`: `evidence_fusion` | `anti_trace` | `threat_replay`
+Response: `AnalysisRunOut`
+
+### GET /cases/{case_id}/analyses
+List persisted runs for a case (case access required). Response: `AnalysisRunOut[]`
+
+### GET /analyses/{run_id}
+One persisted run with its results (case access required). Response: `AnalysisRunOut`
+
+---
+
+## Dashboard
+
+### GET /dashboard/stats
+Exactly eight role-scoped counters, all computed from the database
+(never from frontend state):
+- **admin** — Total Cases · Awaiting Review · Under Examination · Evidence
+  Items · Reports Released · Awaiting Approval · Active Assignments ·
+  Analysis Runs Executed
+- **investigator** — My Cases · Evidence Items · Released Reports ·
+  Awaiting My Feedback · Feedback Filed · Analysis Runs · Unread
+  Notifications · My Submissions In Review (all scoped to their assigned
+  cases)
+Response: `DashboardStatsOut` (`role`, `counters: [{key, label, value}]`)
+
+---
+
 ## Audit — **admin only** (investigator → 403)
 
 ### GET /audit/
@@ -228,48 +278,118 @@ Response: `AuditLogOut[]`
 
 ---
 
-## Reports (final investigation reports)
+## Reports (uploaded files + generated 15-section reports)
 
-Uploaded by the admin per case; immutable versions (each upload = new
-version). For investigators a report is visible **only** when the caller
-holds an active assignment for its case **and** the report was uploaded
-(released) by an Administrator — an unassigned case's report is
-unreachable even if its id is known.
+One table, two kinds (`kind`):
 
-### POST /cases/{case_id}/reports
-**Admin only.** Upload/replace (release) the final report for a case —
-investigators can never upload or release one (`403`).
-Form-data: `file` (pdf/doc/docx/txt/rtf/md/xlsx/csv/zip, max 500 MB),
-`title`, `notes?`
-Sets the case status to `report_ready` (unless `closed`) and notifies
-case participants (admins + actively assigned investigators).
-Response: `ReportOut`
+- **`upload`** — a PDF/DOCX/TXT/… file uploaded by the admin; **released on
+  upload**; immutable versions (each upload = a new version); never enters
+  the approval workflow (workflow endpoints → `409`).
+- **`generated`** — the platform's 15-section forensic report, built
+  **only from saved rows** (case record, evidence hashes/metadata,
+  persisted analysis runs/results, assignment history, audit records,
+  workflow timestamps). Walks the approval workflow below.
+
+**Visibility:** an investigator sees a report only with an active
+assignment for its case **and** `status == "released"`; admins see all.
+Downloads stream through the same server-side check — an unassigned
+case's report is unreachable even if its id is known. Drafts are
+Administrator-only and generate notifications for admins, never investigators.
+
+### The 15 sections (fixed order)
+1 Case Identification · 2 Executive Summary · 3 Investigation Request &
+Scope · 4 Evidence Inventory · 5 Chain of Custody · 6 Methodology & Tools ·
+7 Evidence Examination Findings · 8 Integrity / AntiTrace Verification ·
+9 Threat Timeline Reconstruction · 10 MITRE ATT&CK Mapping · 11 Evidence
+Correlation Analysis · 12 AI Investigation Summary (AI suggestions
+explicitly labelled as unverified) · 13 Module Execution Status · 14
+Findings & Conclusions (confirmed vs interpreted) · 15 Recommendations &
+Appendix. Missing inputs render as **"Not Executed" / "Not Available" /
+"Not Applicable"** — the generator never invents data. Sections are stored
+as an ordered block list (`kv|p|ul|table|note`) rendered identically by
+the web preview and the PDF.
+
+### Generated-report workflow (all Administrator-only)
+```text
+ draft ──submit-for-approval──► pending_approval ──approve──► approved ──release──► RELEASED
+   ▲                                  │
+   └────────── reject (reason) ◄─────┘        (regenerate refreshes a draft in place;
+                                               after release the next generate makes v+1)
+```
+Case submission never auto-completes a case; `release` moves the case to
+`report_ready` (a `closed` case stays `closed`) and notifies case
+participants. Invalid transitions → `409`.
+
+### POST /cases/{case_id}/reports/generate
+**Admin only.** Build the 15-section report from saved data, render the
+PDF (`{token}_Forensic_Report_v{n}.pdf`, sha256/sha512 recorded) and
+return it as a **draft**. If the newest report is an unreleased draft (or
+a rejected draft) it is refreshed **in place** ("Regenerate Draft");
+otherwise a **new version** is created so released history is preserved.
+Errors: `404` missing case, `409` rejected case.
+Body (optional): `{ title?, notes? }` → Response: `ReportDetailOut`
+(metadata + `sections[]`)
+
+### POST /reports/{report_id}/submit-for-approval
+**Admin only.** `draft|rejected` → `pending_approval`. Body: `{ note? }`
+Response: `ReportDetailOut`
+
+### POST /reports/{report_id}/approve
+**Admin only.** `pending_approval` → `approved` (records approver +
+timestamp). Body: `{ note? }` Response: `ReportDetailOut`
+
+### POST /reports/{report_id}/reject
+**Admin only.** `pending_approval` → `rejected` (reason **required** →
+`400` otherwise; the rejection stays recorded on the report).
+Body: `{ note }` Response: `ReportDetailOut`
+
+### POST /reports/{report_id}/release
+**Admin only.** `approved` → `released`: assigned investigators may now
+preview, download the PDF and file feedback; the case becomes
+`report_ready`; participants are notified. Body: `{ note? }`
+Response: `ReportDetailOut`
 
 ### GET /cases/{case_id}/reports
-List reports for a case (active assignment or admin required). Response: `ReportOut[]`
+List reports for a case (active assignment or admin required; an
+investigator's list contains only `released` reports). Response: `ReportOut[]`
 
 ### GET /reports/
 **Admin only.** List every report across all cases. Response: `ReportOut[]`
 
 ### GET /reports/mine
-Reports released by the admin on cases the caller is **actively assigned
-to** (investigator view). Response: `ReportOut[]`
+Reports **released** on cases the caller is actively assigned to
+(investigator view). Response: `ReportOut[]`
 
 ### GET /reports/{report_id}
-Report metadata — active assignment or admin required. Response: `ReportOut`
+Report metadata — active assignment or admin required, and for an
+investigator the report must be `released` (otherwise `403`/`404`).
+Generated reports additionally return their full `sections[]`.
+Response: `ReportDetailOut` (list endpoints above return metadata-only
+`ReportOut[]`)
 
 ### GET /reports/{report_id}/download
-Download the report file — active assignment or admin required (unassigned
-owner, strangers → `403`).
+Download the report file — same access rule as `GET /reports/{id}`
+(unassigned owner, strangers, unreleased drafts → `403`).
 Response: file stream (`Content-Disposition: attachment`)
+
+### POST /cases/{case_id}/reports
+**Admin only.** Upload/replace the final report file — investigators can
+never upload or release one (`403`). Form-data: `file`
+(pdf/doc/docx/txt/rtf/md/xlsx/csv/zip, max 500 MB), `title`, `notes?`.
+Uploaded reports are `kind='upload'`, `status='released'` from the start,
+set the case to `report_ready` (unless `closed`) and notify case
+participants. Response: `ReportOut`
 
 ---
 
 ## Feedback
 
 Stored in their own table — feedback never modifies evidence or a report.
-Allowed only when the case status is `report_ready` or `feedback_submitted`,
-and never from an admin account.
+Allowed only when the case status is `report_ready` or `feedback_submitted`
+**and** the latest report is `released` by the Administrator
+(`409` when no released report exists; drafts / pending / approved-but-
+unreleased versions are never open for feedback), and never from an admin
+account.
 
 ### POST /cases/{case_id}/feedback
 **Investigator with an active assignment** (unassigned owner → `403`).
@@ -326,10 +446,14 @@ Body: `{ role?, is_active? }`. Response: `AdminUserOut`
 ## Schemas (summary)
 
 **UserOut**: id, email, username, role, is_active
-**CaseOut**: id, case_number, submission_ref, title, description, status, owner_id, owner_username, assigned_to, assigned_username, shared_with_ids[] (additional active assignees), nature_of_investigation, investigation_request, case_details, remarks, submitted_at, reviewed_by, review_note, reviewed_at, response_note, responded_at, created_at
+**CaseOut**: id, case_number, submission_ref, title, description, status, owner_id, owner_username, assigned_to, assigned_username, shared_with_ids[] (additional active assignees), nature_of_investigation, investigation_request, case_details, remarks, submitted_at, reviewed_by, review_note, reviewed_at, response_note, responded_at, evidence_count, report_status (`not_generated|draft|pending_approval|approved|released|rejected`), analysis_status (`not_run|executed|partial|failed`), created_at
 **SubmissionTrackingOut**: id, submission_ref, case_number, title, status, submitted_at, created_at, review_note, reviewed_at, response_note, responded_at, assigned, assigned_to_me
 **SubmissionOut**: case (CaseOut), submission_ref, evidence_ingested, evidence_failed[]
-**ReportOut**: id, case_id, title, version, original_filename, stored_filename, file_size, mime_type, sha256, notes, uploaded_by, created_at
+**CaseDetailOut**: case (CaseOut), evidence[], analyses[] (latest run/module), reports[], feedback[], activity[] ({at, kind, action, actor, detail}), counts{}, report_status, analysis_status
+**ReportOut**: id, case_id, case_number, case_title, title, notes, version, kind (`upload|generated`), status (`draft|pending_approval|approved|released|rejected`), original_filename, file_size, mime_type, sha256, sha512, uploaded_by, uploader_username, generated_at/by, approved_at/by, released_at/by, approval_note, regeneration_count, created_at
+**ReportDetailOut**: ReportOut + `sections[]` (`{id, title, blocks[]}` with typed blocks `kv|p|ul|table|note`)
+**AnalysisRunOut**: id, case_id, module (`evidence_fusion|anti_trace|threat_replay`), status (`executed|failed|not_applicable`), summary, stats{}, error?, executed_by_username?, started_at?, finished_at?, created_at, results[] (`{id, run_id, evidence_filename?, label, detail?, status: ok|warn|fail|na, data{}, created_at}`)
+**DashboardStatsOut**: role, counters[] (`{key, label, value}` — exactly 8)
 **FeedbackOut**: id, case_id, investigator_id, investigator_username, category, description, remarks, response, responded_at, created_at
 **NotificationOut**: id, user_id, case_id, kind, title, body, is_read, created_at
 **AdminUserOut**: id, username, email, role, is_active, is_verified, cases_owned, cases_assigned, created_at

@@ -45,6 +45,8 @@ EvidenceFusion AI addresses this by combining ingestion, verification, correlati
 | Chain of Custody | Immutable audit log of every action (who, what, when, which resource). |
 | Admin ↔ Investigator Workflow | Investigators submit cases (unique `SUB-…` reference) → admin accepts/rejects/requests info with a unique case number → examination → final report → feedback → closure across a 10-status lifecycle. |
 | Final Reports & Feedback | Admin uploads immutable report versions; investigators track status, download reports and file feedback (stored separately — evidence and reports are never edited). |
+| 15-Section Forensic Report | Admin generates a court-ready report **from saved module outputs only** — 15 fixed sections (Case Identification → Recommendations & Appendix), honest "Not Executed / Not Available / Not Applicable" placeholders, AI suggestions labelled unverified, professional PDF (sha256 recorded), draft → approve → release workflow with version history. |
+| Case Detail & Report Pages | Real routes `/cases/:id` (Overview · Evidence · Analysis · Reports · Activity) and `/reports/:id` (15-section preview + workflow actions + PDF download) — both refresh-safe. |
 | Case Assignment & Access Management | Admin-only dashboard to grant, revoke, re-assign and transfer access between investigators and review the complete assignment history — every case starts restricted; no hardcoded assignments. |
 | Role-Side Notifications | Assignment, review, report and feedback events push in-app notifications to the right users. |
 | Full Auth Lifecycle | Register, login/logout, password reset, email verification, delete account, data-deletion request. |
@@ -124,6 +126,28 @@ The platform follows an ingest-once, verify-always architecture with three integ
  report/evidence) ──► feedback_submitted ◄─────────┘ admin responds /
                                                    revised report version
                         closed ◄────────────────── admin closes
+```
+
+### Report Generation & Approval Workflow (Administrator)
+
+```text
+ generate from SAVED module outputs only ──► DRAFT
+   (regenerate refreshes an unreleased draft in place)
+        │
+        ├─ submit for approval ──► AWAITING ADMIN APPROVAL
+        │                               │
+        │                    approve ──┤── reject (reason required)
+        │                               │        │
+        │                               ▼        └──► back to DRAFT
+        │                          APPROVED
+        │                               │
+        └────────────── release ────────┘ ──► RELEASED
+                                              │
+   assigned investigator: preview all 15 sections, download the
+   PDF, file feedback  ◄──────────────────────┘
+
+ After RELEASE the next generate creates v+1 (v1 stays retrievable).
+ Submission alone NEVER completes a case; release moves it to report_ready.
 ```
 
 - **Ten lifecycle statuses** on both dashboards: `submitted`, `pending_review`,
@@ -228,12 +252,17 @@ MINOR_PROJECT/
 │       ├── deps.py             # get_current_user, require_role, require_admin,
 │       │                       # ensure_case_access (per-case authorization)
 │       ├── notify.py           # in-app notification helper
-│       ├── routers/            # auth, cases (submit/review/assign/share),
-│       │                       # assignments (history + transfer, admin),
+│       ├── routers/            # auth, cases (submit/review/assign/share/
+│       │                       # detail), assignments (history + transfer),
 │       │                       # evidence, anti-trace, threat-replay,
-│       │                       # investigation, audit, reports, feedback,
+│       │                       # investigation, audit, analyses (persisted
+│       │                       # module runs), dashboard (8 counters),
+│       │                       # reports (upload + 15-section generate +
+│       │                       # approval workflow), feedback,
 │       │                       # notifications, users
-│       ├── services/           # evidence, anti-trace, threat-replay, ai
+│       ├── services/           # evidence, anti-trace, threat-replay, ai,
+│       │                       # module_runner (persisted runs), 
+│       │                       # report_builder (15 sections), report_pdf
 │       └── utils/              # file_handler, hash_utils, metadata_extractor
 │
 ├── frontend/                   # React + Vite + Tailwind
@@ -243,10 +272,11 @@ MINOR_PROJECT/
 │       ├── services/api.js     # Axios API client
 │       ├── context/            # AuthContext, ThemeContext
 │       ├── components/         # DocumentViewer, CookieConsent, ...
-│       ├── pages/              # Login, Dashboard, Cases, SubmitCase,
-│       │                       # Submissions, Evidence, Reports,
-│       │                       # Investigators, AccessManagement,
-│       │                       # Feedback, Notifications, ...
+│       ├── pages/              # Login, Dashboard, Cases, CaseDetail,
+│       │                       # SubmitCase, Submissions, Evidence,
+│       │                       # Reports, ReportPreview, Investigators,
+│       │                       # AccessManagement, Feedback,
+│       │                       # Notifications, ...
 │       ├── utils/errors.js     # Shared API error formatter
 │       └── index.css           # 4 CSS-variable themes
 │
@@ -316,7 +346,10 @@ npm run build        # backend serves /frontend/dist automatically
 
 ## 🧪 10. Testing and Verification
 
-Every check below runs against the **live production deployment**.
+Every check below runs against the **live production deployment** unless
+marked *local* — the mutating suites (`workflow_*`, `assignment_access`,
+`report_*`) always run against a local stack with a fresh database and
+never touch live data.
 
 | Suite | Tool | Result |
 |-------|------|--------|
@@ -330,6 +363,8 @@ Every check below runs against the **live production deployment**.
 | Dual-role session, same browser (2 tabs) | `_smoke/dual_session_test.js` | **5/5 PASS · both roles usable simultaneously** |
 | Route audit (console/network) | `_smoke/route_audit.js` | **10/10 routes clean · 0 console errors** |
 | Interaction audit (full journeys) | `_smoke/interact_audit.js` | **22/22 flows PASS · 0 console errors** |
+| **15-section report system (API, 66 checks)** | `_smoke/report_system_test.py` | **66/66 PASS** (fresh DB, local) — generation from saved outputs, full workflow, versions, PDF, IDOR gates |
+| **Report system UI (10 checks)** | `_smoke/report_ui_test.js` | **10/10 PASS** — 8 counters, case table/detail, 15 sections in order, workflow badges, investigator preview + PDF, unassigned blocked |
 | Mobile audit 390×844 | `_smoke/mobile_audit.js` | **5/5 PASS · 0 console errors** |
 | Live data integrity | `check_live.py` | **10/10 documents live** |
 | Secret/credential scan | bundle + repo grep | clean — no keys, no passwords |
@@ -347,6 +382,22 @@ investigator (unassigned submitter denied), feedback round-trip
 (assigned investigator files → admin responds → report version untouched),
 notifications
 mark-all-read, and all 10 lifecycle statuses on both dashboards.
+
+The 66-check report-system API suite and the 10-check report UI suite
+prove the report pipeline end to end: a case is submitted, accepted,
+assigned and run through all three forensic modules; the report is then
+generated **strictly from those saved outputs** (the 15 sections appear in
+the exact specified order, missing data renders as "Not Executed" /
+"Not Available" / "Not Applicable", and the AI section is labelled
+unverified); the draft walks draft → submit-for-approval → approve →
+release through the real UI buttons with the status badge updating;
+regenerating refreshes an unreleased draft in place while a post-release
+generate creates the next version with history intact; the PDF downloads
+as `{token}_Forensic_Report_v{version}.pdf`; the assigned investigator
+previews all 15 sections while an unassigned investigator is blocked at
+every layer (API 403/404, direct URL shows an error page with no leaked
+content, the report never appears in their list); and the dashboard shows
+all 8 role-scoped counters above a searchable, filterable case table.
 
 The mandatory `assignment_access_test.py` proves the core security
 requirement with **three accounts (admin, investigator A, investigator B)
@@ -393,6 +444,10 @@ python _smoke/workflow_api_test.py        # needs uvicorn on :8005, fresh DB
 python _smoke/assignment_access_test.py   # 3 accounts × 14 security scenarios (same stack)
 node _smoke/workflow_ui_test.js           # needs local_serve.py on :9001 + backend
 node _smoke/dual_session_test.js          # admin + investigator tabs in ONE browser
+
+# 15-section report system (local only — they mutate data)
+python _smoke/report_system_test.py       # 66 API checks; ALWAYS set TARGET=http://127.0.0.1:8005 (defaults to live!)
+node _smoke/report_ui_test.js             # 10 UI checks; TARGET=http://127.0.0.1:9001
 ```
 
 > **Render note:** every git push redeploys the backend and wipes the free-tier SQLite DB.
@@ -438,9 +493,11 @@ Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - [X] Two-role Admin ↔ Investigator workflow (submit → review → examine → report → feedback → close)
 - [X] Submission review queue with unique case numbers + 10-status lifecycle
 - [X] Final report upload (immutable versions) + investigator feedback + notifications
+- [X] 15-section forensic report generated strictly from saved module outputs + professional PDF (sha256 recorded) + draft → approve → release workflow with version history
+- [X] Case detail page (`/cases/:id`, 5 tabs), report preview page (`/reports/:id`), role-scoped 8-counter dashboard, professional case table with search + status filter
 - [X] Server-side, assignment-only per-case authorization (admin-granted `CaseAssignment` only) on every API — IDOR-proof, revocation immediate
 - [X] Admin-controlled **Case Assignment & Access Management** section: dynamic grant/revoke/re-assign/transfer of any case to any investigator + complete assignment history — no hardcoded assignments anywhere
-- [X] Automated QA: 17 API + 55 workflow API + 16 workflow UI + 3-account/14-scenario assignment security suite + 14 live Access Management checks + 10 routes + 22 interactions + 5 mobile checks
+- [X] Automated QA: 17 API + 55 workflow API + 16 workflow UI + 3-account/14-scenario assignment security suite + 14 live Access Management checks + 66 report-system API + 10 report-system UI + 10 routes + 22 interactions + 5 mobile checks
 - [X] Auto-seeding backend (demo data restores itself after every deploy)
 - [X] Netlify + Render deployment, GitHub-published source
 - [X] Final submission report (HTML + A4 PDF)
@@ -452,7 +509,7 @@ Full steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - Email delivery for verification/reset links (SMTP or Cloudflare Email Workers).
 - Hybrid search over evidence (keyword + semantic) for large corpora.
 - Multi-case dashboard analytics and cross-case correlation.
-- Exportable, signed court-ready PDF reports from the audit trail.
+- Digitally signed report PDFs (detached signatures beyond the stored SHA-256/512 checksums).
 - WebAuthn / 2FA for investigator accounts.
 
 ## 📄 14. License
