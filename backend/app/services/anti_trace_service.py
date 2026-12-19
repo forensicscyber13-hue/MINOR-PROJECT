@@ -1,3 +1,5 @@
+import os
+
 from sqlalchemy.orm import Session
 from app import models
 from app.utils import hash_utils, metadata_extractor
@@ -12,6 +14,29 @@ def verify_integrity(db: Session, evidence_id: int) -> dict:
         raise ValueError("Evidence not found")
 
     path = ev.storage_path
+    # The stored working copy can be gone (ephemeral disks, manual cleanup):
+    # report that honestly instead of crashing with an unhandled 500.
+    if not path or not os.path.isfile(path):
+        meta = {}
+        if ev.metadata_json:
+            import json
+            try:
+                meta = json.loads(ev.metadata_json)
+            except Exception:
+                meta = {}
+        return {
+            "evidence_id": evidence_id,
+            "original_filename": ev.original_filename,
+            "stored_sha256": ev.sha256,
+            "stored_sha512": ev.sha512,
+            "computed_sha256": "",
+            "computed_sha512": "",
+            "integrity_valid": False,
+            "anomaly_detected": False,
+            "details": "Stored working copy is no longer present on disk — "
+                       "hashes cannot be re-verified (recorded hashes remain).",
+            "anomalies": ["stored file missing on disk"],
+        }
     computed = hash_utils.compute_file_hashes(path)
 
     stored_sha256 = ev.sha256

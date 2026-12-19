@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
 from app import models, schemas
@@ -307,6 +307,189 @@ def get_case(case_id: int, db: Session = Depends(get_db),
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
     return ensure_case_access(db, current_user, case)
+
+
+@router.get("/{case_id}/detail", response_model=schemas.CaseDetailOut)
+def get_case_detail(case_id: int, db: Session = Depends(get_db),
+                    current_user: models.User = Depends(get_current_user)):
+    """Case detail page aggregate: info + evidence + latest analysis runs +
+    every report version + feedback + merged activity, in one request.
+
+    Role filtering is applied server-side: an Investigator sees the case
+    only through an ACTIVE assignment, and only RELEASED reports — drafts
+    and pending versions never leave the Administrator."""
+    from app.services import module_runner
+
+    case = evidence_service.get_case(db, case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+    ensure_case_access(db, current_user, case)
+    is_admin = current_user.role == "admin"
+
+    evidence_rows = (
+        db.query(models.Evidence)
+        .filter(models.Evidence.case_id == case_id)
+        .order_by(models.Evidence.id)
+        .all()
+    )
+    ev_ids = [e.id for e in evidence_rows]
+
+    run_rows = (
+        db.query(models.AnalysisRun)
+        .options(joinedload(models.AnalysisRun.executor),
+                 selectinload(models.AnalysisRun.results)
+                 .joinedload(models.AnalysisResult.evidence))
+        .filter(models.AnalysisRun.case_id == case_id)
+        .order_by(models.AnalysisRun.id.desc())
+        .all()
+    )
+    latest: dict[str, models.AnalysisRun] = {}
+    for run in run_rows:
+        if run.module not in latest:
+            latest[run.module] = run
+    analyses = [latest[m] for m in module_runner.MODULES if m in latest]
+
+    report_rows = (
+        db.query(models.InvestigationReport)
+        .options(joinedload(models.InvestigationReport.case)
+                 .joinedload(models.Case.owner),
+                 joinedload(models.InvestigationReport.uploader))
+        .filter(models.InvestigationReport.case_id == case_id)
+        .order_by(models.InvestigationReport.version.desc())
+        .all()
+    )
+    if not is_admin:
+        report_rows = [r for r in report_rows
+                       if (r.status or "released") == "released"]
+    report_ids = [r.id for r in
+                  db.query(models.InvestigationReport.id)
+                  .filter(models.InvestigationReport.case_id == case_id).all()]
+
+    feedback_rows = (
+        db.query(models.InvestigatorFeedback)
+        .options(joinedload(models.InvestigatorFeedback.investigator))
+        .filter(models.InvestigatorFeedback.case_id == case_id)
+        .order_by(models.InvestigatorFeedback.created_at.desc())
+        .all()
+    )
+
+    activity = _build_activity(db, case, ev_ids, report_ids,
+                               [r.id for r in run_rows], feedback_rows)
+
+    counts = {
+        "evidence": len(evidence_rows),
+        "analyses": len(analyses),
+        "reports": len(report_rows),
+        "feedback": len(feedback_rows),
+        "events": _count(db, models.Event, models.Event.case_id == case_id),
+        "activity": len(activity),
+    }
+    return schemas.CaseDetailOut(
+        case=case,
+        evidence=evidence_rows,
+        analyses=analyses,
+        reports=report_rows,
+        feedback=feedback_rows,
+        activity=activity,
+        counts=counts,
+        report_status=case.report_status,
+        analysis_status=case.analysis_status,
+    )
+
+
+def _count(db, model, *filters) -> int:
+    from sqlalchemy import func
+    q = db.query(func.count(model.id))
+    for f in filters:
+        q = q.filter(f)
+    return q.scalar() or 0
+
+
+def _build_activity(db, case, ev_ids, report_ids, run_ids, feedback_rows):
+    """Merged newest-first activity feed from real records only."""
+    from datetime import datetime, timezone
+
+    def _aware(ts):
+        if ts is None:
+            return None
+        if ts.tzinfo is None:
+            return ts.replace(tzinfo=timezone.utc)
+        return ts
+
+    entries = []
+
+    # Explicit OR over the resource kinds that belong to this case
+    from sqlalchemy import or_
+    conds = [(models.AuditLog.resource_type == "case")
+             & (models.AuditLog.resource_id == case.id)]
+    if ev_ids:
+        conds.append((models.AuditLog.resource_type == "evidence")
+                     & (models.AuditLog.resource_id.in_(ev_ids)))
+    if report_ids:
+        conds.append((models.AuditLog.resource_type == "report")
+                     & (models.AuditLog.resource_id.in_(report_ids)))
+    if run_ids:
+        conds.append((models.AuditLog.resource_type == "analysis")
+                     & (models.AuditLog.resource_id.in_(run_ids)))
+    audits = (
+        db.query(models.AuditLog)
+        .filter(or_(*conds))
+        .order_by(models.AuditLog.created_at.desc())
+        .limit(120)
+        .all()
+    )
+    user_ids = {a.user_id for a in audits if a.user_id}
+    users = {u.id: u.username for u in
+             db.query(models.User).filter(models.User.id.in_(user_ids or {0})).all()}
+
+    for a in audits:
+        at = _aware(a.created_at)
+        if at:
+            entries.append(schemas.CaseActivityOut(
+                at=at, kind="audit", action=a.action,
+                actor=users.get(a.user_id), detail=a.details))
+
+    for ae in (db.query(models.AssignmentEvent)
+               .options(joinedload(models.AssignmentEvent.investigator),
+                        joinedload(models.AssignmentEvent.admin))
+               .filter(models.AssignmentEvent.case_id == case.id)
+               .order_by(models.AssignmentEvent.created_at.desc())
+               .limit(60).all()):
+        at = _aware(ae.created_at)
+        if at:
+            entries.append(schemas.CaseActivityOut(
+                at=at, kind="assignment", action=ae.action,
+                actor=ae.admin.username if ae.admin else None,
+                detail=(f"Access '{ae.action}' for "
+                        f"{ae.investigator.username if ae.investigator else 'investigator'}"
+                        + (f" — {ae.note}" if ae.note else ""))))
+
+    for run in (db.query(models.AnalysisRun)
+                .filter(models.AnalysisRun.case_id == case.id)
+                .order_by(models.AnalysisRun.id.desc()).limit(40).all()):
+        at = _aware(run.finished_at or run.started_at)
+        if at:
+            entries.append(schemas.CaseActivityOut(
+                at=at, kind="analysis", action=f"module_{run.status}",
+                actor=run.executor.username if run.executor else None,
+                detail=f"{run.module} {'ran' if run.status == 'executed' else run.status}"
+                       + (f" — {run.summary}" if run.summary else "")))
+
+    for fb in feedback_rows:
+        at = _aware(fb.created_at)
+        if at:
+            entries.append(schemas.CaseActivityOut(
+                at=at, kind="feedback", action="submit_feedback",
+                actor=fb.investigator.username if fb.investigator else None,
+                detail=f"Feedback filed: {fb.category}"))
+        if fb.responded_at:
+            entries.append(schemas.CaseActivityOut(
+                at=_aware(fb.responded_at), kind="feedback",
+                action="respond_feedback", actor=None,
+                detail="Administrator responded to feedback"))
+
+    entries.sort(key=lambda e: e.at, reverse=True)
+    return entries[:50]
 
 
 @router.patch("/{case_id}", response_model=schemas.CaseOut)

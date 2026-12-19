@@ -155,6 +155,9 @@ class Case(Base):
     reports = relationship(
         "InvestigationReport", back_populates="case", cascade="all, delete-orphan"
     )
+    analysis_runs = relationship(
+        "AnalysisRun", back_populates="case", cascade="all, delete-orphan"
+    )
     feedback = relationship(
         "InvestigatorFeedback", back_populates="case", cascade="all, delete-orphan"
     )
@@ -249,10 +252,21 @@ class AssignmentEvent(Base):
 
 
 class InvestigationReport(Base):
-    """Final analysed report uploaded by the Administrator.
+    """Final analysed report: Administrator upload OR system-generated draft.
 
-    Immutable once stored: each upload creates a new version, reports are
-    never edited in place, and only the case-authorized parties can download."""
+    Two kinds share one table so case/report listings, version history and
+    feedback always see a single, consistent report stream:
+      * kind="upload"   — a file the Administrator uploaded (released on
+        upload, exactly the historical behaviour).
+      * kind="generated" — a 15-section forensic report built from the
+        case's SAVED analysis outputs. Generated reports walk the explicit
+        workflow draft -> pending_approval -> approved -> released
+        (or -> rejected, back to draft).
+
+    Immutable once stored: each new version is a new row, stored files are
+    never overwritten in place, and only case-authorized parties can read a
+    RELEASED report. `sections_json` keeps the generated report content in
+    the database, so reports survive restarts independently of any file."""
 
     __tablename__ = "investigation_reports"
 
@@ -271,8 +285,30 @@ class InvestigationReport(Base):
     sha512 = Column(String(128), nullable=True, index=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
+    # ---- Report workflow (15-section generated reports) ----
+    # upload | generated  (NULL on legacy rows -> backfilled at boot)
+    kind = Column(String(20), nullable=True, default="upload", index=True)
+    # draft | pending_approval | approved | released | rejected
+    # (NULL on legacy rows -> backfilled to "released" at boot)
+    status = Column(String(30), nullable=True, default="released", index=True)
+    # Structured 15-section content (JSON) for generated reports
+    sections_json = Column(Text, nullable=True)
+    generated_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    generated_at = Column(DateTime, nullable=True)
+    approved_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+    released_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    released_at = Column(DateTime, nullable=True)
+    # Administrator's verification note (approval) or rejection reason
+    approval_note = Column(Text, nullable=True)
+    # How often the draft was regenerated before approval
+    regeneration_count = Column(Integer, default=0)
+
     case = relationship("Case", back_populates="reports")
     uploader = relationship("User", foreign_keys=[uploaded_by])
+    generator = relationship("User", foreign_keys=[generated_by])
+    approver = relationship("User", foreign_keys=[approved_by])
+    releaser = relationship("User", foreign_keys=[released_by])
 
     @property
     def case_number(self) -> str | None:
@@ -289,6 +325,18 @@ class InvestigationReport(Base):
     @property
     def owner_username(self) -> str | None:
         return self.case.owner.username if self.case and self.case.owner else None
+
+    @property
+    def generated_by_username(self) -> str | None:
+        return self.generator.username if self.generator else None
+
+    @property
+    def approved_by_username(self) -> str | None:
+        return self.approver.username if self.approver else None
+
+    @property
+    def released_by_username(self) -> str | None:
+        return self.releaser.username if self.releaser else None
 
 
 class InvestigatorFeedback(Base):
@@ -427,3 +475,90 @@ class Correlation(Base):
 
     case_rel = relationship("Case")
     evidence = relationship("Evidence", foreign_keys=[evidence_id])
+
+
+class AnalysisRun(Base):
+    """One persisted execution of a forensic module against a case.
+
+    The three modules (evidence_fusion, anti_trace, threat_replay) compute
+    their outputs when the Administrator runs them; the execution — its
+    status, timings, summary, statistics and per-item results — is stored
+    here so report generation reads SAVED outputs instead of recomputing
+    or inventing anything. Statuses: `executed` (ran to completion),
+    `failed` (error, message in `error`), `not_applicable` (module not
+    relevant for this case — reason in `summary`). A case with no run for
+    a module has simply not executed it; reports show "Not Executed"."""
+
+    __tablename__ = "analysis_runs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    case_id = Column(Integer, ForeignKey("cases.id"), nullable=False, index=True)
+    module = Column(String(40), nullable=False, index=True)  # evidence_fusion | anti_trace | threat_replay
+    # "pending" exists only inside the running transaction (the row is
+    # committed with executed|failed|not_applicable — see module_runner)
+    status = Column(String(20), nullable=False, default="pending", index=True)
+    summary = Column(Text, nullable=True)       # human-readable processing result
+    stats_json = Column(Text, nullable=True)    # JSON counters (checked/matched/...)
+    error = Column(Text, nullable=True)         # failure or not-applicable reason
+    executed_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    started_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    finished_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    case = relationship("Case", back_populates="analysis_runs")
+    executor = relationship("User", foreign_keys=[executed_by])
+    results = relationship(
+        "AnalysisResult", back_populates="run",
+        cascade="all, delete-orphan", order_by="AnalysisResult.id",
+    )
+
+    @property
+    def executed_by_username(self) -> str | None:
+        return self.executor.username if self.executor else None
+
+    @property
+    def stats(self) -> dict:
+        import json as _json
+        if not self.stats_json:
+            return {}
+        try:
+            return _json.loads(self.stats_json)
+        except Exception:
+            return {}
+
+
+class AnalysisResult(Base):
+    """One per-item output row of an AnalysisRun (child of the execution).
+
+    Each row traces a concrete finding back to the evidence item it came
+    from (evidence_id when applicable): hash comparisons, correlation
+    pairs, timeline events. `status` = ok | warn | fail | na so the report
+    can distinguish confirmed results from mismatches and skips."""
+
+    __tablename__ = "analysis_results"
+
+    id = Column(Integer, primary_key=True, index=True)
+    run_id = Column(Integer, ForeignKey("analysis_runs.id"), nullable=False, index=True)
+    evidence_id = Column(Integer, ForeignKey("evidence.id"), nullable=True)
+    label = Column(String(255), nullable=False)   # short item title
+    detail = Column(Text, nullable=True)          # what was found
+    status = Column(String(20), nullable=False, default="ok")  # ok | warn | fail | na
+    data_json = Column(Text, nullable=True)       # structured payload (hashes, ...)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    run = relationship("AnalysisRun", back_populates="results")
+    evidence = relationship("Evidence")
+
+    @property
+    def evidence_filename(self) -> str | None:
+        return self.evidence.original_filename if self.evidence else None
+
+    @property
+    def data(self) -> dict:
+        import json as _json
+        if not self.data_json:
+            return {}
+        try:
+            return _json.loads(self.data_json)
+        except Exception:
+            return {}

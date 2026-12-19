@@ -27,7 +27,7 @@ def create_case(db: Session, case_in: schemas.CaseCreate, owner_id: int,
 
 def get_case(db: Session, case_id: int) -> models.Case | None:
     """Single case with the relationships the API serializers touch."""
-    return (
+    case = (
         db.query(models.Case)
         .options(
             joinedload(models.Case.owner),
@@ -38,6 +38,9 @@ def get_case(db: Session, case_id: int) -> models.Case | None:
         .filter(models.Case.id == case_id)
         .first()
     )
+    if case is not None:
+        attach_aggregates(db, [case])
+    return case
 
 
 def list_cases(db: Session, user) -> list[models.Case]:
@@ -52,16 +55,92 @@ def list_cases(db: Session, user) -> list[models.Case]:
         selectinload(models.Case.assignments),
     )
     if user.role == "admin":
-        return q.all()
-    assigned_case_ids = (
-        db.query(models.CaseAssignment.case_id)
-        .filter(
-            models.CaseAssignment.user_id == user.id,
-            models.CaseAssignment.status == "active",
+        cases = q.all()
+    else:
+        assigned_case_ids = (
+            db.query(models.CaseAssignment.case_id)
+            .filter(
+                models.CaseAssignment.user_id == user.id,
+                models.CaseAssignment.status == "active",
+            )
+            .subquery()
         )
-        .subquery()
+        cases = q.filter(models.Case.id.in_(assigned_case_ids)).all()
+    attach_aggregates(db, cases)
+    return cases
+
+
+def attach_aggregates(db: Session, cases: list[models.Case]) -> list[models.Case]:
+    """Fill evidence_count / report_status / analysis_status / latest version.
+
+    Four bulk queries for the whole list (never one per case) so the case
+    table and dashboard stay fast. Report status mirrors
+    report_builder.report_workflow_status(); analysis status mirrors
+    module_runner.case_analysis_status()."""
+    if not cases:
+        return cases
+    from sqlalchemy import func
+
+    ids = [c.id for c in cases]
+
+    ev_counts = dict(
+        db.query(models.Evidence.case_id, func.count(models.Evidence.id))
+        .filter(models.Evidence.case_id.in_(ids))
+        .group_by(models.Evidence.case_id)
+        .all()
     )
-    return q.filter(models.Case.id.in_(assigned_case_ids)).all()
+
+    rep_rows = (
+        db.query(models.InvestigationReport.case_id,
+                 models.InvestigationReport.version,
+                 models.InvestigationReport.status)
+        .filter(models.InvestigationReport.case_id.in_(ids))
+        .order_by(models.InvestigationReport.version.asc())
+        .all()
+    )
+    reps_by_case: dict[int, list] = {}
+    for case_id, version, status in rep_rows:
+        reps_by_case.setdefault(case_id, []).append(
+            (version, (status or "released")))
+
+    run_rows = (
+        db.query(models.AnalysisRun.case_id, models.AnalysisRun.module,
+                 models.AnalysisRun.status)
+        .filter(models.AnalysisRun.case_id.in_(ids))
+        .order_by(models.AnalysisRun.id.desc())
+        .all()
+    )
+    latest_runs: dict[int, dict[str, str]] = {}
+    for case_id, module, status in run_rows:   # descending ids: first wins
+        latest_runs.setdefault(case_id, {}).setdefault(module, status)
+
+    for c in cases:
+        c.evidence_count = ev_counts.get(c.id, 0)
+
+        reps = reps_by_case.get(c.id) or []
+        if not reps:
+            c.report_status = "not_generated"
+            c.latest_report_version = 0
+        else:
+            latest_version, latest_status = reps[-1]
+            c.latest_report_version = latest_version
+            if latest_status == "released":
+                c.report_status = "released"
+            elif any(s == "released" for _, s in reps[:-1]):
+                c.report_status = "revised"
+            else:
+                c.report_status = latest_status
+
+        statuses = list(latest_runs.get(c.id, {}).values())
+        if not statuses:
+            c.analysis_status = "not_run"
+        elif "failed" in statuses:
+            c.analysis_status = "failed"
+        elif len(statuses) == 3 and all(s == "executed" for s in statuses):
+            c.analysis_status = "executed"
+        else:
+            c.analysis_status = "partial"
+    return cases
 
 
 def ingest_evidence(
@@ -140,7 +219,10 @@ def add_correlation(
 
 
 def run_correlation(db: Session, case_id: int):
-    """Auto-correlate evidence within a case by hash match and metadata."""
+    """Auto-correlate evidence within a case by hash match and metadata.
+
+    Idempotent: an identical pair already stored for this case is skipped,
+    so re-running the engine never appends duplicate correlation rows."""
     evidence_items = db.query(models.Evidence).filter(models.Evidence.case_id == case_id).all()
     results = []
     by_sha256 = {}
@@ -151,6 +233,18 @@ def run_correlation(db: Session, case_id: int):
         if len(ids) > 1:
             for i in range(len(ids)):
                 for j in range(i + 1, len(ids)):
+                    exists = (
+                        db.query(models.Correlation)
+                        .filter(
+                            models.Correlation.case_id == case_id,
+                            models.Correlation.evidence_id == ids[i],
+                            models.Correlation.related_evidence_id == ids[j],
+                            models.Correlation.correlation_type == "hash_match",
+                        )
+                        .first()
+                    )
+                    if exists is not None:
+                        continue
                     results.append(add_correlation(
                         db, case_id, ids[i], "hash_match", 1.0,
                         details=f"Identical SHA-256 ({sha}) with evidence id {ids[j]}",

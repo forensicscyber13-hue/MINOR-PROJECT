@@ -19,6 +19,7 @@ from app.routers import (
     auth, cases, evidence, anti_trace, threat_replay,
     investigation, audit, auth_extended, users,
     reports, feedback, notifications, assignments,
+    analyses, dashboard,
 )
 from app.deps import get_current_user, require_role
 from app.auth import get_password_hash
@@ -131,6 +132,8 @@ app.include_router(reports.router)
 app.include_router(feedback.router)
 app.include_router(notifications.router)
 app.include_router(assignments.router)
+app.include_router(analyses.router)
+app.include_router(dashboard.router)
 
 
 # Serve built frontend (single-origin deployment)
@@ -145,6 +148,7 @@ API_PREFIXES = (
     "/auth/", "/users/", "/cases/", "/evidence/", "/anti-trace/",
     "/threat-replay/", "/investigation/", "/audit/", "/assignments",
     "/reports", "/feedback", "/notifications",
+    "/dashboard", "/analyses",
     "/docs", "/openapi.json", "/health", "/favicon.ico", "/assets",
 )
 
@@ -162,6 +166,18 @@ FRONTEND_ROUTES = {
     "/404",
 }
 
+# SPA detail routes with a dynamic id (/cases/12, /reports/3): browser
+# navigations to them must return index.html (deep links + refresh work),
+# while API fetches to the same paths keep hitting the JSON endpoints.
+_DYNAMIC_SPA_PREFIXES = ("/cases/", "/reports/")
+
+
+def _is_dynamic_spa_route(path: str) -> bool:
+    if not path.startswith(_DYNAMIC_SPA_PREFIXES):
+        return False
+    parts = [p for p in path.split("/") if p]
+    return len(parts) == 2 and parts[1].isdigit()
+
 if os.path.isdir(FRONTEND_DIST):
     ASSETS_DIR = os.path.join(FRONTEND_DIST, "assets")
     app.mount("/assets", StaticFiles(directory=ASSETS_DIR), name="assets")
@@ -178,7 +194,7 @@ async def spa_fallback(request: Request, call_next):
 
     if (
         is_browser_nav
-        and path.rstrip("/") in FRONTEND_ROUTES
+        and (path.rstrip("/") in FRONTEND_ROUTES or _is_dynamic_spa_route(path))
         and os.path.isfile(INDEX_HTML)
     ):
         return FileResponse(INDEX_HTML)
@@ -356,6 +372,41 @@ def migrate_case_assignments():
         db.commit()
     except Exception as exc:  # pragma: no cover - defensive
         print(f"[migrate] case assignment upgrade skipped: {exc}")
+        db.rollback()
+    finally:
+        db.close()
+
+
+@app.on_event("startup")
+def migrate_report_workflow():
+    """Backfill the report-workflow columns added with generated reports.
+
+    Existing rows are Administrator uploads that were 'released' by virtue
+    of being uploaded (the historical behaviour), so they are stamped
+    kind='upload', status='released' — data is never deleted and a row's
+    status is never changed again by this migration. Idempotent."""
+    db = next(get_db())
+    try:
+        from sqlalchemy import inspect as sa_inspect
+
+        insp = sa_inspect(engine)
+        cols = {c["name"] for c in insp.get_columns("investigation_reports")}
+        if "kind" in cols:
+            db.execute(text(
+                "UPDATE investigation_reports SET kind = 'upload' WHERE kind IS NULL"
+            ))
+        if "status" in cols:
+            db.execute(text(
+                "UPDATE investigation_reports SET status = 'released' WHERE status IS NULL"
+            ))
+        if "regeneration_count" in cols:
+            db.execute(text(
+                "UPDATE investigation_reports SET regeneration_count = 0 "
+                "WHERE regeneration_count IS NULL"
+            ))
+        db.commit()
+    except Exception as exc:  # pragma: no cover - defensive
+        print(f"[migrate] report workflow backfill skipped: {exc}")
         db.rollback()
     finally:
         db.close()

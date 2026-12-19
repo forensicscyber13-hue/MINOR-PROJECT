@@ -141,6 +141,11 @@ class CaseOut(BaseModel):
     assigned_username: Optional[str] = None
     reviewer_username: Optional[str] = None
     shared_with_ids: List[int] = []
+    # Aggregates for the case table / dashboard (computed server-side)
+    evidence_count: int = 0
+    report_status: str = "not_generated"   # not_generated|draft|pending_approval|approved|released|rejected|revised
+    analysis_status: str = "not_run"       # not_run|executed|partial|failed
+    latest_report_version: int = 0
 
     class Config:
         from_attributes = True
@@ -461,9 +466,106 @@ class ReportOut(BaseModel):
     created_at: datetime
     # For the "my reports" view: who the report belongs to
     owner_username: Optional[str] = None
+    # Report workflow
+    kind: str = "upload"                 # upload | generated
+    status: str = "released"             # draft|pending_approval|approved|released|rejected
+    generated_at: Optional[datetime] = None
+    generated_by_username: Optional[str] = None
+    approved_at: Optional[datetime] = None
+    approved_by_username: Optional[str] = None
+    released_at: Optional[datetime] = None
+    released_by_username: Optional[str] = None
+    approval_note: Optional[str] = None
+    regeneration_count: int = 0
 
     class Config:
         from_attributes = True
+
+
+class ReportSectionOut(BaseModel):
+    """One numbered section of a generated 15-section report.
+
+    `blocks` is an ordered list of typed blocks both the web preview and
+    the PDF renderer understand: {type: kv|p|ul|table|note, ...} — so the
+    preview shows exactly what the PDF contains."""
+
+    id: int
+    title: str
+    blocks: List[Dict[str, Any]] = []
+
+
+class ReportDetailOut(ReportOut):
+    """Report metadata + the full section content (generated reports)."""
+
+    sections: List[ReportSectionOut] = []
+
+
+class ReportGenerateIn(BaseModel):
+    """Generate (or regenerate) the 15-section draft report for a case."""
+
+    title: Optional[str] = Field(default=None, max_length=255)
+    notes: Optional[str] = Field(default=None, max_length=4000)
+
+
+class ReportTransitionIn(BaseModel):
+    """Admin note attached to a workflow transition (approval / rejection)."""
+
+    note: Optional[str] = Field(default=None, max_length=4000)
+
+
+# ---- Analysis runs (persisted module executions) ----
+
+
+class AnalysisResultOut(BaseModel):
+    id: int
+    run_id: int
+    evidence_id: Optional[int] = None
+    evidence_filename: Optional[str] = None
+    label: str
+    detail: Optional[str] = None
+    status: str = "ok"          # ok | warn | fail | na
+    data: Dict[str, Any] = {}
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class AnalysisRunOut(BaseModel):
+    id: int
+    case_id: int
+    module: str                 # evidence_fusion | anti_trace | threat_replay
+    status: str                 # executed | failed | not_applicable
+    summary: Optional[str] = None
+    stats: Dict[str, Any] = {}
+    error: Optional[str] = None
+    executed_by: Optional[int] = None
+    executed_by_username: Optional[str] = None
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+    created_at: datetime
+    results: List[AnalysisResultOut] = []
+
+    class Config:
+        from_attributes = True
+
+
+# ---- Dashboard statistics ----
+
+
+class StatCounter(BaseModel):
+    """One dashboard counter: key is stable, label is display text."""
+
+    key: str
+    label: str
+    value: int
+
+
+class DashboardStatsOut(BaseModel):
+    """Exactly eight role-scoped counters, all computed from the database."""
+
+    role: str
+    counters: List[StatCounter] = []
 
 
 # ---- Investigator Feedback ----
@@ -505,6 +607,34 @@ class FeedbackOut(BaseModel):
 
 class FeedbackRespondIn(BaseModel):
     response: str = Field(min_length=1, max_length=8000)
+
+
+# ---- Case detail aggregate ----
+
+
+class CaseActivityOut(BaseModel):
+    """One merged activity-feed entry (audit + assignment + analysis +
+    report + feedback events, newest first)."""
+
+    at: datetime
+    kind: str                   # audit | assignment | analysis | report | feedback
+    action: str
+    actor: Optional[str] = None
+    detail: Optional[str] = None
+
+
+class CaseDetailOut(BaseModel):
+    """Everything the case detail page needs in one request."""
+
+    case: CaseOut
+    evidence: List[EvidenceOut] = []
+    analyses: List[AnalysisRunOut] = []      # latest run per module
+    reports: List[ReportOut] = []            # every version (role-filtered)
+    feedback: List[FeedbackOut] = []
+    activity: List[CaseActivityOut] = []
+    counts: Dict[str, int] = {}
+    report_status: str = "not_generated"
+    analysis_status: str = "not_run"
 
 
 # ---- Notifications ----
